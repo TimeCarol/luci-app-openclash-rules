@@ -128,6 +128,22 @@ class Deployment(unittest.TestCase):
         self.assertEqual(self.module.read_bytes(), self.original)
         self.assertEqual(len((self.dir / "calls").read_text(encoding="utf-8").splitlines()), 2)
 
+    def test_portable_region_checks_each_subscription(self):
+        self.draft["regions"] = ["HK"]
+        self.ctx["raw"] = "proxies: [{name: 香港 01}]"
+        plan = self.invoke()
+        self.assertEqual(plan["after"]["regions"], ["HK"])
+        self.assertNotIn("香港 01", str(plan))
+        self.ctx["raw"] = "proxies: [{name: Tokyo JP}]"
+        self.assertIn("error", self.invoke())
+        self.assertEqual(self.module.read_bytes(), self.original)
+        self.draft["regions"] = ["JP"]
+        self.invoke(self.invoke()["fingerprint"])
+        self.assertIn("filter", self.module.read_text(encoding="utf-8"))
+        self.assertFalse(self.invoke()["changed"])
+        self.draft["regions"] = [".*"]
+        self.assertIn("error", self.invoke())
+
     def test_invalid_input_never_restarts(self):
         self.draft["rules"][0]["target"] = "missing"
         self.assertIn("error", self.invoke())

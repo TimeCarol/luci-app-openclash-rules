@@ -15,14 +15,24 @@ module OpenClashRules
       JSON.parse(body).fetch('values')
     end
 
-    def context
-      raise Invalid, '未检测到受支持的 OpenClash 软件包' unless File.file?(CONTROL)
-
-      oc = config('openclash')
+    def source_path(oc)
       source = oc.fetch('config').fetch('config_path')
       unless source.match?(%r{\A/etc/openclash/config/[^/]+\.ya?ml\z}) && File.realpath(source) == source
         raise Invalid, '不支持此订阅路径'
       end
+      source
+    end
+
+    def candidates
+      source = source_path(config('openclash'))
+      Deployment.candidates(YAML.safe_load(File.read(source), aliases: true))
+    end
+
+    def context
+      raise Invalid, '未检测到受支持的 OpenClash 软件包' unless File.file?(CONTROL)
+
+      oc = config('openclash')
+      source = source_path(oc)
       slots = oc.values.select { |s| s['.type'] == 'config_overwrite' && s['name'] == NAME }
       entry = slots.first
       unless slots.size == 1 && entry['enable'] == '1' && entry['config'] == [source] &&

@@ -13,6 +13,7 @@ BOOT = """
 window.mount = async (write = true) => {
   const rpc = {declare: spec => async (...args) => {
     if (spec.object === 'openclash-rules') {
+      if (spec.method === 'candidates') return {ALL:1, HK:0, JP:1, TW:0, US:0, SG:0};
       if (spec.method === 'catalog') return {items: window.catalog,report:window.report};
       if (spec.method === 'sync' && write) {
         window.report = {cursor:{count:5,added:5,removed:0,state:'pending',last_success:1234567890}};
@@ -92,7 +93,7 @@ def exercise(page):
     page.get_by_label("查询域名").fill("login.game.example")
     expect(page.get_by_label("Cursor 规则去向")).to_have_value("游戏 香港")
     expect(page.get_by_label("Grok 规则去向")).to_have_value("游戏 香港")
-    page.locator(".ocr-library > summary").click()
+    page.locator(".ocr-library > summary").filter(has_text="规则库").click()
     expect(page.get_by_label("每日 04:20")).to_be_checked()
     page.get_by_role("button", name="立即同步").click()
     expect(page.get_by_text("上次成功", exact=False)).to_be_visible()
@@ -142,6 +143,49 @@ def exercise(page):
     expect(page.get_by_role("button", name="添加规则")).to_be_disabled()
     expect(page.get_by_role("button", name="保存草稿")).to_be_disabled()
     expect(page.get_by_label("查询域名")).to_be_enabled()
+    page.evaluate("mount()")
+    page.get_by_text("备份与迁移").click()
+    source = page.get_by_label("迁移数据")
+    preview = page.get_by_role("button", name="预览导入")
+    accept = page.get_by_role("button", name="确认导入草稿")
+    backup = dict(
+        version=1, groups=["服务"], regions=["HK"], rules=[], sources=[], private="discard"
+    )
+    for bad in [
+        dict(backup, version=2),
+        dict(backup, groups=["服务", "服务"]),
+        dict(backup, sources=[dict(id="cursor", target="missing")]),
+    ]:
+        source.fill(json.dumps(bad))
+        preview.click()
+        expect(accept).to_have_count(0)
+    source.fill(json.dumps(backup))
+    preview.click()
+    expect(accept).to_be_disabled()
+    page.get_by_label("映射地区 服务").select_option("JP")
+    accept.click()
+    expect(page.get_by_label("地区 服务", exact=True)).to_have_value("JP")
+    page.get_by_role("button", name="导出策略").click()
+    assert json.loads(source.input_value()) == dict(
+        version=1, groups=["服务"], regions=["JP"], rules=[], sources=[]
+    )
+    legacy = {
+        "user": {
+            "proxy-groups": [{"name": "旧组", "type": "select"}],
+            "rules": ["DOMAIN,auth.example,旧组", "MATCH,DIRECT"],
+            "script": "window.executed=true",
+        },
+        "subscription": {"rules": ["DOMAIN,foreign.example,DIRECT"]},
+    }
+    for _ in range(2):
+        source.fill(json.dumps(legacy))
+        preview.click()
+        expect(page.locator(".ocr-import")).to_contain_text("未迁移")
+        accept.click()
+        expect(page.locator(".ocr-row")).to_have_count(1)
+    page.get_by_role("button", name="撤销导入").click()
+    expect(page.locator(".ocr-row")).to_have_count(0)
+    assert not page.evaluate("window.executed || localStorage.getItem('draft')")
 
 
 if __name__ == "__main__":
