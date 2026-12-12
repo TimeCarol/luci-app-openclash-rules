@@ -43,6 +43,7 @@ class Observation(unittest.TestCase):
             self.read(body=data), {"loaded": 2, "state": "observed", "targets": ["本地"]}
         )
         self.assertEqual(self.read(body={"connections": []})["state"], "empty")
+        self.assertEqual(self.read(body={"connections": None})["state"], "empty")
 
     def test_failures_do_not_look_like_no_record(self):
         for code, state in [

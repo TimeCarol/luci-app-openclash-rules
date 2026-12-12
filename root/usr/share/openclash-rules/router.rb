@@ -28,9 +28,29 @@ module OpenClashRules
       Deployment.candidates(YAML.safe_load(File.read(source), aliases: true))
     end
 
-    def context
-      raise Invalid, '未检测到受支持的 OpenClash 软件包' unless File.file?(CONTROL)
+    def installed_version(control = CONTROL, apk = '/usr/bin/apk')
+      name = 'luci-app-openclash'
+      version = '0.48.002'
+      if File.file?(control)
+        header = File.read(control)
+        return version if header.scan(/^Package: (\S+)$/) == [[name]] &&
+                          header.scan(/^Version: (\S+)$/) == [[version]]
+      elsif File.executable?(apk)
+        command = [apk, 'query', '--no-network', '--installed', '--fields', 'name,version',
+                   '--format', 'json', name]
+        body = IO.popen(command, err: File::NULL) { |io| io.read(4097) }
+        if $?.success? && body && body.bytesize <= 4096 &&
+           JSON.parse(body) == [{ 'name' => name, 'version' => version }]
+          return version
+        end
+      end
+      raise Invalid, '仅支持已安装的 OpenClash 0.48.002'
+    rescue SystemCallError, JSON::ParserError
+      raise Invalid, '无法核对 OpenClash 软件包'
+    end
 
+    def context
+      version = installed_version
       oc = config('openclash')
       source = source_path(oc)
       slots = oc.values.select { |s| s['.type'] == 'config_overwrite' && s['name'] == NAME }
@@ -46,7 +66,7 @@ module OpenClashRules
       draft = config('openclash_rules').fetch('draft').fetch('data', '')
       raise Invalid, '需要已保存的有效草稿' unless draft.bytesize.between?(1, 32_768)
 
-      { 'version' => File.read(CONTROL)[/^Version: (\S+)/, 1],
+      { 'version' => version,
         'raw' => File.read(source), 'runtime' => File.read(@runtime),
         'source' => source, 'settings' => Digest::SHA256.file('/etc/config/openclash').hexdigest,
         'draft' => JSON.parse(draft) }

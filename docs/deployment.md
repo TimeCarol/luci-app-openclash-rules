@@ -1,6 +1,6 @@
 # 预览、应用与恢复
 
-此功能处于实验阶段。适配范围为使用 opkg 的 OpenClash 0.48.002。集成依据是该版本的[模块登记逻辑](https://github.com/vernesong/OpenClash/blob/v0.48.002/luci-app-openclash/luasrc/controller/openclash.lua#L6122)和[启动顺序](https://github.com/vernesong/OpenClash/blob/v0.48.002/luci-app-openclash/root/etc/init.d/openclash#L3844)。请先在隔离设备上验证。保存草稿不会重启服务。
+此功能处于实验阶段。仅适配 opkg 或 apk 能确认的 OpenClash 0.48.002。集成依据是该版本的[模块登记逻辑](https://github.com/vernesong/OpenClash/blob/v0.48.002/luci-app-openclash/luasrc/controller/openclash.lua#L6122)和[启动顺序](https://github.com/vernesong/OpenClash/blob/v0.48.002/luci-app-openclash/root/etc/init.d/openclash#L3844)。请先在隔离设备上验证。保存草稿不会重启服务。
 
 ## 一次性登记
 
