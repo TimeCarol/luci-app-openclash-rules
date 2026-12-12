@@ -12,6 +12,18 @@ SOURCE = (ROOT / "htdocs/luci-static/resources/view/openclash-rules/editor.js").
 BOOT = """
 window.mount = async (write = true) => {
   const rpc = {declare: spec => async (...args) => {
+    if (spec.object === 'openclash-rules') {
+      if (spec.method === 'plan') return {
+        changed:true, fingerprint:'test',
+        before:{groups:[],rules:[]}, after:{groups:['游戏 香港'],rules:['DOMAIN,game.example,DIRECT']}
+      };
+      if (spec.method === 'apply' && args[0] === 'test' && write) {
+        window.applied = true;
+        return {state:'running'};
+      }
+      if (spec.method === 'status') return {state:'done'};
+      throw Error('denied');
+    }
     if (args[0] !== 'openclash_rules') throw Error('out of scope');
     if (spec.method === 'get') return {data: localStorage.getItem('draft') || ''};
     if (!write || window.deny) throw Error('denied');
@@ -63,10 +75,23 @@ def exercise(page):
     page.evaluate("mount()")
     page.get_by_label("查询域名").fill("login.game.example")
     expect(output).to_contain_text("游戏 香港")
+    review = page.get_by_role("button", name="查看应用差异")
+    confirm = page.get_by_role("button", name="确认应用并重启 OpenClash")
+    review.click()
+    expect(confirm).to_be_visible()
+    assert not page.evaluate("window.applied")
+    page.get_by_label("启用第 1 条").uncheck()
+    expect(confirm).to_have_count(0)
+    expect(review).to_be_disabled()
+    page.get_by_label("启用第 1 条").check()
+    review.click()
     for width in (1080, 375):
         page.set_viewport_size({"width": width, "height": 800})
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.screenshot(path=ROOT / "build" / f"editor-{width}.png", full_page=True)
+    confirm.click()
+    expect(page.get_by_role("status")).to_contain_text("已应用")
+    assert page.evaluate("window.applied")
     page.get_by_role("button", name="改名 游戏 香港").click()
     page.get_by_label("新分组名称").fill("备用")
     page.get_by_label("新分组名称").press("Enter")
@@ -86,6 +111,7 @@ def exercise(page):
     expect(page.get_by_role("status")).to_contain_text("已变化")
     assert page.evaluate("localStorage.getItem('draft')") == ""
     page.evaluate("mount(false)")
+    expect(review).to_be_disabled()
     expect(page.get_by_role("button", name="添加规则")).to_be_disabled()
     expect(page.get_by_role("button", name="保存草稿")).to_be_disabled()
     expect(page.get_by_label("查询域名")).to_be_enabled()

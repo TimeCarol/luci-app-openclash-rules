@@ -1,0 +1,81 @@
+#!/usr/bin/ruby
+# frozen_string_literal: true
+
+require 'json'
+if ARGV == ['list']
+  puts JSON.generate(plan: {}, apply: { fingerprint: 'string' }, status: {})
+  exit
+end
+
+require_relative '../../share/openclash-rules/router'
+
+module OpenClashRules
+  class Endpoint
+    STATUS = '/var/run/openclash-rules.state'
+
+    def initialize
+      @deployment = Deployment.new(Router.new, Router::MODULE_PATH)
+    end
+
+    def call(method, args)
+      case method
+      when 'plan'
+        @deployment.plan
+      when 'apply'
+        key = args.fetch('fingerprint')
+        raise Invalid, '请重新预览' unless key.is_a?(String) && key.match?(/\A[a-f0-9]{64}\z/)
+
+        start(key)
+      when 'status'
+        File.exist?(STATUS) ? JSON.parse(File.read(STATUS)) : { state: 'idle' }
+      else
+        raise Invalid, '不支持的操作'
+      end
+    rescue Invalid => e
+      { error: e.message }
+    rescue StandardError
+      { error: '请检查专用覆写模块、配置和存储空间' }
+    end
+
+    private
+
+    # Do not hold the rpcd connection across a full OpenClash restart.
+    def start(key)
+      lock = File.open("#{STATUS}.lock", File::RDWR | File::CREAT, 0o600)
+      raise Invalid, '已有应用任务' unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+
+      record('running')
+      fork do
+        Process.setsid
+        $stdin.reopen(File::NULL)
+        $stdout.reopen(File::NULL, 'w')
+        $stderr.reopen(File::NULL, 'w')
+        begin
+          @deployment.apply(key)
+          record('done')
+        rescue Invalid => e
+          record('failed', e.message)
+        rescue StandardError
+          record('failed', '写入失败，请检查存储空间和模块文件')
+        ensure
+          lock.close
+        end
+        exit! 0
+      end
+      { state: 'running' }
+    ensure
+      lock&.close
+    end
+
+    def record(state, message = nil)
+      tmp = "#{STATUS}.#{Process.pid}"
+      File.open(tmp, 'wx', 0o600) { |f| f.write(JSON.generate(state: state, message: message)) }
+      File.rename(tmp, STATUS)
+    end
+  end
+end
+
+if ARGV[0] == 'call'
+  data = JSON.parse($stdin.read(4096).to_s)
+  puts JSON.generate(OpenClashRules::Endpoint.new.call(ARGV[1], data))
+end
