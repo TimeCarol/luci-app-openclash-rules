@@ -6,6 +6,7 @@
         "openclash_rules"
       ],
       "ubus": {
+        "openclash-rules": ["catalog", "plan", "status"],
         "uci": [
           "get"
         ]
@@ -16,6 +17,7 @@
         "openclash_rules"
       ],
       "ubus": {
+        "openclash-rules": ["apply", "sync"],
         "uci": [
           "set",
           "commit"

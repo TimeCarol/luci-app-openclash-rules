@@ -18,7 +18,7 @@ match 的结果用制表符分隔命中类型、从 1 开始的序号和规则�
 | --- | --- |
 | `htdocs/luci-static/resources/view/openclash-rules/` | LuCI 分组与草稿编辑页面 |
 | `root/usr/share/openclash-rules/` | 公开规则目录、渲染器和校验器 |
-| `root/usr/libexec/rpcd/openclash-rules` | 后续 RPC 入口，分别授权读写操作 |
+| `root/usr/libexec/rpcd/openclash-rules` | [覆写部署](deployment.md)入口，plan 和 status 只读，apply 单独授权 |
 | `root/etc/config/openclash_rules` | UCI 草稿，仅持有插件自身选项 |
 | `scripts/`、`tests/` | 开发机工具与合成测试数据，不随包安装 |
 

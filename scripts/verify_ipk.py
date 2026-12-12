@@ -17,7 +17,18 @@ def check_control(text):
     if fields["Package"] != NAME or fields["Architecture"] != "all":
         raise ValueError("Expected architecture-independent LuCI package")
     deps = {x.strip().split()[0] for x in fields.get("Depends", "").split(",") if x.strip()}
-    if not {"luci-app-openclash", "ruby", "ruby-yaml", "curl"} <= deps:
+    if (
+        not {
+            "luci-app-openclash",
+            "ruby",
+            "ruby-yaml",
+            "ruby-json",
+            "ruby-digest",
+            "ruby-ipaddr",
+            "curl",
+        }
+        <= deps
+    ):
         raise ValueError(f"Missing runtime dependency: {deps}")
     return deps
 
@@ -25,7 +36,7 @@ def check_control(text):
 def check_file(name, mode, expected):
     if name not in expected or mode & 0o6022:
         raise ValueError(f"Unexpected path or unsafe mode: {name}")
-    if name.startswith("usr/libexec/") and not mode & 0o111:
+    if name.startswith(("usr/libexec/", "etc/init.d/")) and not mode & 0o111:
         raise ValueError(f"Not executable: {name}")
 
 
