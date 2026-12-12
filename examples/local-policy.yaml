@@ -1,0 +1,13 @@
+version: 1
+groups:
+  - 游戏 香港
+rules:
+  - type: DOMAIN
+    domain: login.game.example
+    target: DIRECT
+  - type: DOMAIN-SUFFIX
+    domain: game.example
+    target: 游戏 香港
+  - type: DOMAIN
+    domain: blocked.example
+    target: REJECT

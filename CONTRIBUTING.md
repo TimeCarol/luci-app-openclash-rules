@@ -13,6 +13,8 @@
 
 开发工具需要 Git、Python 3.10+ 及 x86_64 Windows 或 Linux。脚本下载并核对固定版本工具的 SHA-256，只写入忽略的 `.tools/`。执行仓库脚本或启用钩子前请先检查来源。
 
+完整测试还需要带 YAML 支持的 Ruby 3。默认从 PATH 运行 `ruby`，也可以将环境变量 `RUBY` 指向本地解释器。Windows 上没有 Ruby 时可在 WSL 运行完整测试。
+
 Windows 原生 PowerShell 可运行以下命令。
 
 ```powershell
