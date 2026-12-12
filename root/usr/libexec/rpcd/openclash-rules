@@ -3,7 +3,7 @@
 
 require 'json'
 if ARGV == ['list']
-  puts JSON.generate(catalog: {}, sync: {}, plan: {}, apply: { fingerprint: 'string' }, status: {})
+  puts JSON.generate(catalog: {}, candidates: {}, sync: {}, plan: {}, apply: { fingerprint: 'string' }, status: {})
   exit
 end
 
@@ -23,6 +23,8 @@ module OpenClashRules
       when 'catalog'
         report = File.directory?(Sync::DIR) ? Sync.new(Sync::DIR, nil).status : {}
         { items: Catalog::ITEMS, report: report }
+      when 'candidates'
+        Router.new.candidates
       when 'sync'
         start(nil)
       when 'plan'

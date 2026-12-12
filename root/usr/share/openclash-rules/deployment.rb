@@ -9,6 +9,16 @@ module OpenClashRules
   class Deployment
     HEADER = "# openclash-rules:v1\n"
     EMPTY = { 'groups' => [], 'rules' => [] }.freeze
+    FILTERS = {
+      'ALL' => nil, 'HK' => '(?i)香港|Hong Kong|HK|🇭🇰', 'TW' => '(?i)台湾|台灣|Taiwan|TW|🇹🇼',
+      'JP' => '(?i)日本|东京|東京|Japan|JP|🇯🇵', 'SG' => '(?i)新加坡|Singapore|SG|🇸🇬',
+      'US' => '(?i)美国|美國|United States|\bUS[A0-9]*\b|🇺🇸'
+    }.freeze
+
+    def self.candidates(raw)
+      nodes = Array(raw['proxies']).map { |p| p.fetch('name') }
+      FILTERS.transform_values { |pattern| pattern ? nodes.grep(Regexp.new(pattern)).size : nodes.size }
+    end
 
     def initialize(adapter, path)
       @adapter = adapter
@@ -36,13 +46,22 @@ module OpenClashRules
       Sync.bindings(draft).each do |binding|
         active << "RULE-SET,ocr-#{binding['id']},#{binding['target']}"
       end
-      { 'groups' => groups, 'rules' => active }
+      policy = { 'groups' => groups, 'rules' => active }
+      regions = draft.fetch('regions', Array.new(groups.size, 'ALL'))
+      unless regions.is_a?(Array) && regions.size == groups.size && regions.all? { |r| FILTERS.key?(r) }
+        raise Invalid, '地区设置无效'
+      end
+      policy['regions'] = regions unless regions.all? { |r| r == 'ALL' }
+      policy
     end
 
     def self.render(policy)
       return HEADER if policy == EMPTY
 
-      groups = policy['groups'].map { |name| { 'name' => name, 'type' => 'select', 'include-all' => true } }
+      groups = policy['groups'].map.with_index do |name, index|
+        pattern = FILTERS.fetch(policy.dig('regions', index) || 'ALL')
+        { 'name' => name, 'type' => 'select', 'include-all' => true, 'filter' => pattern }.compact
+      end
       lines = [HEADER.chomp, '[YAML]']
       providers = {}
       policy['rules'].grep(/\ARULE-SET,/).each do |rule|
@@ -62,6 +81,9 @@ module OpenClashRules
       values = YAML.safe_load(content.lines.drop(2).join)
       prior = { 'groups' => values.fetch('+proxy-groups', []).map { |g| g.fetch('name') },
                 'rules' => values.fetch('+rules', []) }
+      regions = values.fetch('+proxy-groups', []).map { |g| FILTERS.key(g['filter']) }
+      raise Invalid, '原覆写地区不受支持' if regions.include?(nil)
+      prior['regions'] = regions unless regions.all? { |r| r == 'ALL' }
       raise Invalid, '检测到手动编辑的覆写模块' unless render(prior) == content
 
       prior
@@ -101,6 +123,10 @@ module OpenClashRules
         Digest::SHA256.hexdigest(bytes)
       end
       occupied = self.class.names(raw) | (self.class.names(running) - prior['groups'])
+      counts = self.class.candidates(raw)
+      if Array(proposed['regions']).any? { |r| r != 'ALL' && counts.fetch(r).zero? }
+        raise Invalid, '所选地区没有可核对的静态候选节点'
+      end
       raise Invalid, '分组名与已有代理或分组冲突' unless (proposed['groups'] & occupied).empty?
       if !proposed['groups'].empty? && Array(raw['proxies']).empty? && !raw['proxy-providers']&.any?
         raise Invalid, '订阅没有可用节点来源'
