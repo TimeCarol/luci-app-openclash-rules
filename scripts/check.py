@@ -34,12 +34,21 @@ def run(*args):
     subprocess.run(args, cwd=ROOT, check=True)
 
 
+def check_separators(name, content):
+    if b"\0" in content:
+        return
+    for number, line in enumerate(content.decode("utf-8").splitlines(), 1):
+        if any(mark in line for mark in "\u00b7\u2022\u2027\u2219\u22c5"):
+            raise SystemExit(f"{name}:{number}: avoid decorative dot separators")
+
+
 def lint():
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode()
     for name in files.strip("\0").split("\0"):
         path = ROOT / name
         if not allowed(name) or path.is_symlink():
             raise SystemExit(f"Unexpected tracked path: {name}")
+        check_separators(name, path.read_bytes())
         if path.suffix == ".json":
             json.loads(path.read_text(encoding="utf-8"))
         if path.suffix == ".sh" or name.startswith((".githooks/", "root/etc/init.d/")):

@@ -8,11 +8,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from check import allowed  # noqa: E402
+from check import allowed, check_separators  # noqa: E402
 from tools import GITLEAKS, ROOT  # noqa: E402
 
 
 class Paths(unittest.TestCase):
+    def test_dot_separators(self):
+        check_separators("preview.html", b"0.48.002\napi.example.org")
+        for mark in "\u00b7\u2022\u2027\u2219\u22c5":
+            with self.assertRaisesRegex(SystemExit, "preview.html:2:"):
+                check_separators("preview.html", f"page\nnext {mark} service".encode())
+
     def test_package_boundaries(self):
         for path in [
             "root/etc/config/openclash",
