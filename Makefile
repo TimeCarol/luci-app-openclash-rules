@@ -6,4 +6,5 @@ LUCI_PKGARCH:=all
 
 PKG_RELEASE:=1
 
+# OpenWrt scan.mk discovers the call BuildPackage made by luci.mk.
 include $(TOPDIR)/feeds/luci/luci.mk
