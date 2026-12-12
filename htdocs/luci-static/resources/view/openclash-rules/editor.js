@@ -3,6 +3,7 @@
 'require rpc';
 
 const config = 'openclash_rules';
+const catalog = rpc.declare({object:'openclash-rules', method:'catalog', reject:true});
 const getPlan = rpc.declare({object:'openclash-rules', method:'plan', reject:true});
 const applyPlan = rpc.declare({
 	object:'openclash-rules', method:'apply', params:['fingerprint'], reject:true
@@ -40,6 +41,11 @@ function parse(data) {
 		!d.rules.every(r => kinds.includes(r.type) && domain(r.domain) && domain(r.domain) === r.domain &&
 			typeof r.enabled === 'boolean' && (builtins.includes(r.target) || d.groups.includes(r.target))))
 		throw new Error('草稿格式无效，已停止编辑。');
+	if (d.sources === undefined) d.sources = [];
+	if (!Array.isArray(d.sources) || d.sources.some(s => typeof s.id !== 'string' ||
+		!builtins.concat(d.groups).includes(s.target)) ||
+		new Set(d.sources.map(s=>s.id)).size !== d.sources.length)
+		throw new Error('来源配置无效');
 	return d;
 }
 
@@ -72,14 +78,44 @@ function form(handler, ...children) {
 
 return view.extend({
 	handleSaveApply: null, handleSave: null, handleReset: null,
-	load: () => readDraft(config, 'draft'),
-	render: function(values) {
+	load: () => Promise.all([readDraft(config, 'draft'), catalog()]),
+	render: function([values, library]) {
 		let raw = values.data || '';
 		let draft = parse(raw), before = parse(raw), editing = null;
 		const writable = !!L.hasViewPermission();
 		const status = el('span', {role:'status'}, writable ? '本地草稿' : '只读');
 		const groups = el('div', {class:'ocr-groups'});
 		const list = el('div', {class:'ocr-list'});
+		const search = field('搜索规则源', '搜索服务、来源或格式');
+		const sources = el('div', {class:'ocr-sources'});
+		const sourceTitle = el('summary');
+		const libraryPanel = el('details', {class:'ocr-library'}, sourceTitle, search, sources);
+		function showSources() {
+			sourceTitle.textContent = '规则库 · 已选 ' + draft.sources.length + ' / ' + library.items.length;
+			sources.replaceChildren();
+			const q = search.value.toLowerCase().trim();
+			for (const item of library.items) {
+				if (![item.name,item.id,item.format,item.license].join(' ').toLowerCase().includes(q)) continue;
+				const label = el('summary', {}, item.name);
+				const details = el('details', {}, label, el('small', {}, item.license),
+					el('div', {}, el('a', {href:item.url, target:'_blank', rel:'noreferrer'}, '原始清单')));
+				for (const entry of item.local || []) details.append(el('div',{},'补充 · '+entry));
+				for (const entry of item.exclude || []) details.append(el('div',{},'排除 · '+entry));
+				const chooser = select(item.name + ' 规则去向',[''].concat(builtins, draft.groups));
+				chooser.options[0].textContent = '未启用';
+				const binding = draft.sources.find(s => s.id === item.id);
+				chooser.value = binding ? binding.target : '';
+				chooser.onchange = () => {
+					if (!chooser.value) draft.sources = draft.sources.filter(s=>s.id !== item.id);
+					else if (binding) binding.target = chooser.value;
+					else draft.sources.push({id:item.id,target:chooser.value});
+					refresh();
+				};
+				sources.append(el('div',{class:'ocr-source'},details,el('code',{},item.format),chooser));
+			}
+			if (!sources.children.length) sources.append(el('p',{},'没有匹配的规则源'));
+		}
+		search.oninput = showSources;
 		const group = field('新分组名称', '新分组名称');
 		const host = field('规则域名', '域名，例如 api.example.org');
 		const type = select('匹配类型', kinds);
@@ -128,13 +164,14 @@ return view.extend({
 		resetName.hidden = true;
 
 		function refresh() {
+			showSources();
 			changes.replaceChildren();
 			const previous = target.value;
 			target.replaceChildren(...builtins.concat(draft.groups).map(t => el('option',{value:t},t)));
 			if (builtins.includes(previous) || draft.groups.includes(previous)) target.value = previous;
 			groups.replaceChildren();
 			draft.groups.forEach(name => {
-				const used = draft.rules.some(r => r.target === name);
+				const used = draft.rules.concat(draft.sources).some(r => r.target === name);
 				const remove = button('×', '删除分组 ' + name, () => {
 					draft.groups.splice(draft.groups.indexOf(name), 1);
 					if (renaming === name) cancelRename();
@@ -196,7 +233,7 @@ return view.extend({
 			const updateSelection = renaming === target.value;
 			if (renaming) {
 				draft.groups[draft.groups.indexOf(renaming)] = name;
-				draft.rules.forEach(r => { if (r.target === renaming) r.target = name; });
+				draft.rules.concat(draft.sources).forEach(r => { if (r.target === renaming) r.target = name; });
 			} else draft.groups.push(name);
 			cancelRename();
 			refresh();
@@ -285,6 +322,12 @@ return view.extend({
 .ocr .ocr-diff { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; }
 .ocr .ocr-diff pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .ocr .ocr-changes button { margin-right:8px; }
+.ocr .ocr-library { margin-top:20px; border-block:1px solid var(--line); padding:12px 0; }
+.ocr summary { cursor:pointer; font-weight:600; }
+.ocr .ocr-library>input { margin:12px 0 4px; width:100%; }
+.ocr .ocr-sources { max-height:340px; overflow:auto; }
+.ocr .ocr-source { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(110px,28%); gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+@media(max-width:500px) { .ocr .ocr-source { grid-template-columns:1fr 1fr; } .ocr .ocr-source details {grid-column:1/-1;} }
 .ocr { --line:rgba(128,140,155,.32); --accent:#087968; font:inherit; line-height:1.55; }
 .ocr * { box-sizing:border-box; min-width:0; }
 .ocr fieldset { margin:0; border:0; padding:0; }
@@ -322,7 +365,7 @@ return view.extend({
 }
 `);
 		controls.append(el('div',{class:'ocr-flex'},el('h2',{},'OpenClash 规则管理'),status,save,review),
-			el('h3',{},'策略分组'), names,groups,el('h3',{},'分流规则'),inputs,list,changes);
+			el('h3',{},'策略分组'), names,groups,libraryPanel,el('h3',{},'分流规则'),inputs,list,changes);
 		refresh();
 		return el('div',{class:'ocr'},css,controls,el('div',{class:'ocr-flex ocr-query'},
 			el('b',{},'域名预览'),query,active,prior));

@@ -3,11 +3,12 @@
 
 require 'json'
 if ARGV == ['list']
-  puts JSON.generate(plan: {}, apply: { fingerprint: 'string' }, status: {})
+  puts JSON.generate(catalog: {}, plan: {}, apply: { fingerprint: 'string' }, status: {})
   exit
 end
 
 require_relative '../../share/openclash-rules/router'
+require_relative '../../share/openclash-rules/catalog'
 
 module OpenClashRules
   class Endpoint
@@ -19,6 +20,8 @@ module OpenClashRules
 
     def call(method, args)
       case method
+      when 'catalog'
+        { items: Catalog::ITEMS }
       when 'plan'
         @deployment.plan
       when 'apply'

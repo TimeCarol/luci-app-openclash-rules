@@ -13,6 +13,7 @@ BOOT = """
 window.mount = async (write = true) => {
   const rpc = {declare: spec => async (...args) => {
     if (spec.object === 'openclash-rules') {
+      if (spec.method === 'catalog') return {items: window.catalog};
       if (spec.method === 'plan') return {
         changed:true, fingerprint:'test',
         before:{groups:[],rules:[]}, after:{groups:['游戏 香港'],rules:['DOMAIN,game.example,DIRECT']}
@@ -49,17 +50,26 @@ def exercise(page):
         ),
     )
     page.goto("http://localhost/")
+    data = (ROOT / "root/usr/share/openclash-rules/catalog.json").read_text(encoding="utf-8")
+    page.evaluate("items => window.catalog = items", json.loads(data))
     page.add_script_tag(content=BOOT.replace("SOURCE", json.dumps(SOURCE)))
     page.evaluate("mount()")
     page.get_by_label("新分组名称").fill("游戏 香港")
     page.get_by_label("新分组名称").press("Enter")
+    page.get_by_text("规则库", exact=False).first.click()
+    page.get_by_label("搜索规则源").fill("cursor")
+    expect(page.locator(".ocr-source")).to_have_count(1)
+    page.get_by_label("Cursor 规则去向").select_option("游戏 香港")
+    page.get_by_label("搜索规则源").fill("Grok")
+    page.get_by_label("Grok 规则去向").select_option("游戏 香港")
+    page.get_by_text("规则库", exact=False).first.click()
     for host, kind, target in [
         ("login.game.example", "DOMAIN", "DIRECT"),
         ("game.example", "DOMAIN-SUFFIX", "游戏 香港"),
     ]:
         page.get_by_label("匹配类型").select_option(kind)
         page.get_by_label("规则域名").fill(host)
-        page.get_by_label("规则去向").select_option(target)
+        page.get_by_label("规则去向", exact=True).select_option(target)
         page.get_by_role("button", name="添加规则").click()
     expect(page.get_by_role("button", name="删除分组 游戏 香港")).to_be_disabled()
     page.get_by_label("查询域名").fill("login.game.example")
@@ -74,6 +84,10 @@ def exercise(page):
     expect(page.get_by_role("status")).to_contain_text("已保存")
     page.evaluate("mount()")
     page.get_by_label("查询域名").fill("login.game.example")
+    expect(page.get_by_label("Cursor 规则去向")).to_have_value("游戏 香港")
+    expect(page.get_by_label("Grok 规则去向")).to_have_value("游戏 香港")
+    page.locator(".ocr-library > summary").click()
+    page.get_by_label("搜索规则源").fill("cursor")
     expect(output).to_contain_text("游戏 香港")
     review = page.get_by_role("button", name="查看应用差异")
     confirm = page.get_by_role("button", name="确认应用并重启 OpenClash")
@@ -96,6 +110,10 @@ def exercise(page):
     page.get_by_label("新分组名称").fill("备用")
     page.get_by_label("新分组名称").press("Enter")
     expect(output).to_contain_text("备用")
+    expect(page.get_by_label("Cursor 规则去向")).to_have_value("备用")
+    page.get_by_label("Cursor 规则去向").select_option("")
+    page.get_by_label("搜索规则源").fill("Grok")
+    page.get_by_label("Grok 规则去向").select_option("")
     page.get_by_role("button", name="编辑第 1 条").click()
     page.get_by_label("规则域名").fill("other.example")
     page.get_by_role("button", name="更新规则").click()
