@@ -4,10 +4,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from verify_ipk import check_control, check_file  # noqa: E402
+from verify_ipk import check_control, check_file, check_installation  # noqa: E402
 
 
 class Package(unittest.TestCase):
+    def test_missing_installed_file(self):
+        with self.assertRaises(ValueError):
+            check_installation(Path("missing-root"), {"etc/config/openclash_rules"})
+
     def test_reject_unexpected_payload(self):
         for name, mode in [
             ("etc/config/openclash", 0o644),
