@@ -3,6 +3,11 @@
 'require rpc';
 
 const config = 'openclash_rules';
+const getPlan = rpc.declare({object:'openclash-rules', method:'plan', reject:true});
+const applyPlan = rpc.declare({
+	object:'openclash-rules', method:'apply', params:['fingerprint'], reject:true
+});
+const getStatus = rpc.declare({object:'openclash-rules', method:'status', reject:true});
 const readDraft = rpc.declare({
 	object: 'uci', method: 'get', params: ['config', 'section'],
 	expect: { values: {} }, reject: true
@@ -85,6 +90,8 @@ return view.extend({
 		const controls = el('fieldset', {class:'ocr-work'});
 		controls.disabled = !writable;
 		const save = el('button', {type:'button',class:'ocr-primary'}, '保存草稿');
+		const review = el('button', {type:'button'}, '查看应用差异');
+		const changes = el('div', {class:'ocr-changes'});
 		const submit = el('button', {type:'submit',class:'ocr-primary'}, '添加规则');
 		const nameSubmit = el('button', {type:'submit'}, '添加分组');
 		let renaming = null;
@@ -121,6 +128,7 @@ return view.extend({
 		resetName.hidden = true;
 
 		function refresh() {
+			changes.replaceChildren();
 			const previous = target.value;
 			target.replaceChildren(...builtins.concat(draft.groups).map(t => el('option',{value:t},t)));
 			if (builtins.includes(previous) || draft.groups.includes(previous)) target.value = previous;
@@ -175,6 +183,7 @@ return view.extend({
 					el('label',{},toggle,' '+n),el('code',{},r.type),el('b',{},r.domain),el('span',{},r.target),actions));
 			});
 			save.disabled = !writable || JSON.stringify(draft) === JSON.stringify(before);
+			review.disabled = !raw || !save.disabled;
 			status.textContent = !writable ? '只读' : save.disabled ? '本地草稿' : '尚未保存';
 			preview();
 		}
@@ -231,7 +240,51 @@ return view.extend({
 			} finally { controls.disabled = false; }
 		};
 
+		async function follow() {
+			for (let i = 0; i < 45; i++) {
+				await new Promise(resolve => setTimeout(resolve, 2000));
+				const result = await getStatus();
+				if (result.state === 'done') return '已应用并核对运行配置';
+				if (result.state === 'failed') return result.message;
+			}
+			return '应用状态未确认，请核对 OpenClash';
+		}
+		review.onclick = async () => {
+			changes.replaceChildren();
+			controls.disabled = true;
+			try {
+				const plan = await getPlan();
+				if (plan.error || !plan.changed) {
+					status.textContent = plan.error || '覆写文件无变化';
+					return;
+				}
+				const summary = (title, policy) => el('section', {}, el('h3',{},title),
+					el('pre',{}, '分组 · ' + (policy.groups.join('、') || '无') + '\n' +
+						(policy.rules.join('\n') || '无本地规则')));
+				const confirm = button('确认应用并重启 OpenClash','确认应用并重启 OpenClash', async () => {
+					if (!writable || controls.disabled || !confirm.isConnected) return;
+					controls.disabled = true;
+					changes.replaceChildren();
+					status.textContent = '正在应用';
+					try {
+						const result = await applyPlan(plan.fingerprint);
+						status.textContent = result.error || await follow();
+					} catch (_) {
+						status.textContent = '状态未确认，请检查服务';
+					} finally { controls.disabled = false; }
+				});
+				changes.append(el('div', {class:'ocr-diff'}, summary('当前覆写', plan.before),
+					summary('待应用',plan.after)), el('p',{},'重启会短暂中断连接。'),
+					confirm, button('取消','取消应用',()=>changes.replaceChildren()));
+			} catch (_) {
+				status.textContent = '无法读取部署预览';
+			} finally { controls.disabled = !writable; }
+		};
+
 		const css = el('style',{},`
+.ocr .ocr-diff { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; }
+.ocr .ocr-diff pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.ocr .ocr-changes button { margin-right:8px; }
 .ocr { --line:rgba(128,140,155,.32); --accent:#087968; font:inherit; line-height:1.55; }
 .ocr * { box-sizing:border-box; min-width:0; }
 .ocr fieldset { margin:0; border:0; padding:0; }
@@ -268,8 +321,8 @@ return view.extend({
  .ocr h2 { flex-basis:100%; }
 }
 `);
-		controls.append(el('div',{class:'ocr-flex'},el('h2',{},'OpenClash 规则管理'),status,save),
-			el('h3',{},'策略分组'), names,groups,el('h3',{},'分流规则'),inputs,list);
+		controls.append(el('div',{class:'ocr-flex'},el('h2',{},'OpenClash 规则管理'),status,save,review),
+			el('h3',{},'策略分组'), names,groups,el('h3',{},'分流规则'),inputs,list,changes);
 		refresh();
 		return el('div',{class:'ocr'},css,controls,el('div',{class:'ocr-flex ocr-query'},
 			el('b',{},'域名预览'),query,active,prior));
