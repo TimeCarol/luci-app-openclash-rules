@@ -17,7 +17,7 @@
         "openclash_rules"
       ],
       "ubus": {
-        "openclash-rules": ["apply"],
+        "openclash-rules": ["apply", "sync"],
         "uci": [
           "set",
           "commit"
