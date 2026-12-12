@@ -13,6 +13,7 @@ BOOT = """
 window.mount = async (write = true) => {
   const rpc = {declare: spec => async (...args) => {
     if (spec.object === 'openclash-rules') {
+      if (spec.method === 'observe') return {loaded:145, state:'observed', targets:['DIRECT']};
       if (spec.method === 'candidates') return {ALL:1, HK:0, JP:1, TW:0, US:0, SG:0};
       if (spec.method === 'catalog') return {items: window.catalog,report:window.report};
       if (spec.method === 'sync' && write) {
@@ -84,6 +85,11 @@ def exercise(page):
     expect(output).to_contain_text("DIRECT")
     page.get_by_role("button", name="上移第 2 条").click()
     expect(output).to_contain_text("游戏 香港")
+    expect(page.locator(".ocr-diagnosis")).to_contain_text("第 1 条遮挡第 2 条")
+    expect(page.locator(".ocr-diagnosis")).to_contain_text("无法静态判断")
+    page.get_by_role("button", name="查询运行状态").click()
+    expect(page.locator(".ocr-observed")).to_contain_text("145")
+    expect(page.locator(".ocr-observed")).to_contain_text("DIRECT")
     page.get_by_label("启用第 1 条").uncheck()
     expect(output).to_contain_text("DIRECT")
     page.get_by_label("启用第 1 条").check()
@@ -186,6 +192,17 @@ def exercise(page):
     page.get_by_role("button", name="撤销导入").click()
     expect(page.locator(".ocr-row")).to_have_count(0)
     assert not page.evaluate("window.executed || localStorage.getItem('draft')")
+    fixture = dict(
+        version=1,
+        groups=["CDN", "cdn"],
+        sources=[dict(id="unknown", target="CDN")],
+        rules=[dict(type="DOMAIN", domain="auth.cdn.example", target="missing", enabled=True)] * 2,
+    )
+    page.evaluate("data=>localStorage.setItem('draft',JSON.stringify(data))", fixture)
+    page.evaluate("mount()")
+    for text in ["大小写", "重复", "分组不存在", "来源缺失"]:
+        expect(page.locator(".ocr-diagnosis")).to_contain_text(text)
+    expect(page.get_by_role("button", name="查看应用差异")).to_be_disabled()
 
 
 if __name__ == "__main__":
