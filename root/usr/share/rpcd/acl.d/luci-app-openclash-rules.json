@@ -6,7 +6,7 @@
         "openclash_rules"
       ],
       "ubus": {
-        "openclash-rules": ["plan", "status"],
+        "openclash-rules": ["catalog", "plan", "status"],
         "uci": [
           "get"
         ]

@@ -74,6 +74,7 @@ module OpenClashRules
       raise Invalid, '专用模块为空或过大' unless content && content.bytesize <= MAX_BYTES
 
       prior = self.class.previous(content)
+      raise Invalid, '在线来源需先完成同步' unless context['draft'].fetch('sources', []).empty?
       proposed = self.class.compile(context['draft'])
       raw, running = %w[raw runtime].map { |key| YAML.safe_load(context.fetch(key), aliases: true) }
       occupied = self.class.names(raw) | (self.class.names(running) - prior['groups'])
