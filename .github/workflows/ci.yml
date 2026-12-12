@@ -1,0 +1,46 @@
+name: Repository checks
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [scan, lint, test]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/tools.py
+      - run: python3 scripts/check.py ${{ matrix.check }}
+
+  issue:
+    name: issue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      issues: read
+    steps:
+      - name: Verify a linked issue for contributor PRs
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(jq -er '.pull_request.body // "" | capture("(?im)^(?:closes|fixes|resolves) #(?<id>[1-9][0-9]*)\\s*$").id' "$GITHUB_EVENT_PATH")
+          gh api "repos/$GITHUB_REPOSITORY/issues/$number" | jq -e 'has("pull_request") | not'

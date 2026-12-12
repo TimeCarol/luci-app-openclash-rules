@@ -1,0 +1,17 @@
+/.tools/
+/build/
+/dist/
+*.ipk
+*.apk
+*.pyc
+__pycache__/
+.ruff_cache/
+.venv/
+.env*
+.idea/
+.vscode/
+*.pem
+*.key
+*.log
+/private/
+*.bak
