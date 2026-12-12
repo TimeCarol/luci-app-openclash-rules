@@ -64,6 +64,7 @@ def smoke(opkg, ipk, root):
     expected, deps = inspect(ipk)
     db = root / "usr/lib/opkg"
     db.mkdir(parents=True)
+    (root / "tmp").mkdir()
     # Exercise file ownership only. Do not install or start real dependencies.
     (db / "status").write_text(
         "".join(
