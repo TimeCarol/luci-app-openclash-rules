@@ -4,7 +4,25 @@
 
 面向 OpenWrt LuCI 的 OpenClash 规则管理插件。计划支持多来源规则、策略分组、优先级诊断与跨设备迁移。
 
-项目处于开发基建阶段，目前没有可安装的功能版本。仓库只包含 LuCI 包骨架、开发工具和自动检查。请勿将源码直接覆盖到路由器。
+目前可在本机预览域名规则。LuCI 页面和设备写入仍在开发计划中，尚无可安装的发行版。进度见 [提案 #4](https://github.com/TimeCarol/luci-app-openclash-rules/issues/4)。
+
+## 离线预览
+
+用带 YAML 支持的 Ruby 3 在仓库根目录运行以下命令。示例仅使用保留域名。
+
+```sh
+ruby root/usr/share/openclash-rules/preview.rb match login.game.example < examples/local-policy.yaml
+ruby root/usr/share/openclash-rules/preview.rb render < examples/local-policy.yaml
+```
+
+第一条命令会列出两条候选规则。登录主机先命中第 1 条直连，随后才是第 2 条域名后缀。换成 `api.game.example` 就只会命中游戏组。
+
+```text
+FIRST   1   DOMAIN,login.game.example,DIRECT
+LATER   2   DOMAIN-SUFFIX,game.example,游戏 香港
+```
+
+`FALLTHROUGH` 表示本地规则未命中，后续去向由订阅决定。第二条命令生成仅含 `rules` 的 YAML 片段。预览不读取真实订阅，也不连接或修改路由器。输入约束见[策略格式](docs/architecture.md)。
 
 ## 参与开发
 
