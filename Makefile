@@ -7,7 +7,7 @@ LUCI_PKGARCH:=all
 LUCI_MINIFY_JS:=0
 
 PKG_VERSION:=1.0.0_rc1
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 define Package/luci-app-openclash-rules/conffiles
 /etc/config/openclash_rules

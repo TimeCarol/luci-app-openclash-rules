@@ -26,6 +26,7 @@ module OpenClashRules
       return { loaded: loaded, state: ERRORS.fetch(code, 'offline') } unless code == 200
 
       entries = JSON.parse(body).fetch('connections')
+      entries = [] if entries.nil?
       raise TypeError unless entries.is_a?(Array)
 
       allowed = BUILTINS + groups
