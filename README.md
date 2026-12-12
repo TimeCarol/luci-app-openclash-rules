@@ -29,6 +29,7 @@ LATER   2   DOMAIN-SUFFIX,game.example,游戏 香港
 先在 [Issues](https://github.com/TimeCarol/luci-app-openclash-rules/issues) 描述需求和验收条件，再从 `master` 创建分支并提交 PR。
 
 - [贡献与测试](CONTRIBUTING.md)
+- [公开规则目录与定时同步](docs/catalog.md)
 - [安装目录和权限边界](docs/architecture.md)
 - [AI 编码约束](AGENTS.md)
 - [私密漏洞报告](SECURITY.md)

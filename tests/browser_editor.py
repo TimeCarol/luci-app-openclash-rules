@@ -13,7 +13,11 @@ BOOT = """
 window.mount = async (write = true) => {
   const rpc = {declare: spec => async (...args) => {
     if (spec.object === 'openclash-rules') {
-      if (spec.method === 'catalog') return {items: window.catalog};
+      if (spec.method === 'catalog') return {items: window.catalog,report:window.report};
+      if (spec.method === 'sync' && write) {
+        window.report = {cursor:{count:5,added:5,removed:0,state:'pending',last_success:1234567890}};
+        return {state:'running'};
+      }
       if (spec.method === 'plan') return {
         changed:true, fingerprint:'test',
         before:{groups:[],rules:[]}, after:{groups:['游戏 香港'],rules:['DOMAIN,game.example,DIRECT']}
@@ -22,7 +26,7 @@ window.mount = async (write = true) => {
         window.applied = true;
         return {state:'running'};
       }
-      if (spec.method === 'status') return {state:'done'};
+      if (spec.method === 'status') return {state:'done',message:window.applied?'已应用':'同步完成'};
       throw Error('denied');
     }
     if (args[0] !== 'openclash_rules') throw Error('out of scope');
@@ -60,6 +64,8 @@ def exercise(page):
     page.get_by_label("搜索规则源").fill("cursor")
     expect(page.locator(".ocr-source")).to_have_count(1)
     page.get_by_label("Cursor 规则去向").select_option("游戏 香港")
+    expect(page.get_by_role("button", name="立即同步")).to_be_disabled()
+    page.get_by_label("每日 04:20").check()
     page.get_by_label("搜索规则源").fill("Grok")
     page.get_by_label("Grok 规则去向").select_option("游戏 香港")
     page.get_by_text("规则库", exact=False).first.click()
@@ -87,6 +93,9 @@ def exercise(page):
     expect(page.get_by_label("Cursor 规则去向")).to_have_value("游戏 香港")
     expect(page.get_by_label("Grok 规则去向")).to_have_value("游戏 香港")
     page.locator(".ocr-library > summary").click()
+    expect(page.get_by_label("每日 04:20")).to_be_checked()
+    page.get_by_role("button", name="立即同步").click()
+    expect(page.get_by_text("上次成功", exact=False)).to_be_visible()
     page.get_by_label("搜索规则源").fill("cursor")
     expect(output).to_contain_text("游戏 香港")
     review = page.get_by_role("button", name="查看应用差异")

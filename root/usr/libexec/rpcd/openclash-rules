@@ -3,7 +3,7 @@
 
 require 'json'
 if ARGV == ['list']
-  puts JSON.generate(catalog: {}, plan: {}, apply: { fingerprint: 'string' }, status: {})
+  puts JSON.generate(catalog: {}, sync: {}, plan: {}, apply: { fingerprint: 'string' }, status: {})
   exit
 end
 
@@ -21,7 +21,10 @@ module OpenClashRules
     def call(method, args)
       case method
       when 'catalog'
-        { items: Catalog::ITEMS }
+        report = File.directory?(Sync::DIR) ? Sync.new(Sync::DIR, nil).status : {}
+        { items: Catalog::ITEMS, report: report }
+      when 'sync'
+        start(nil)
       when 'plan'
         @deployment.plan
       when 'apply'
@@ -54,8 +57,13 @@ module OpenClashRules
         $stdout.reopen(File::NULL, 'w')
         $stderr.reopen(File::NULL, 'w')
         begin
-          @deployment.apply(key)
-          record('done')
+          if key
+            @deployment.apply(key)
+            record('done')
+          else
+            errors = Router.new.synchronize
+            record('done', errors.zero? ? '同步完成' : "同步完成，#{errors} 个来源失败")
+          end
         rescue Invalid => e
           record('failed', e.message)
         rescue StandardError
@@ -78,7 +86,12 @@ module OpenClashRules
   end
 end
 
-if ARGV[0] == 'call'
+if ARGV == ['daily']
+  draft = OpenClashRules::Router.new.config('openclash_rules').fetch('draft')
+  if JSON.parse(draft.fetch('data', '').empty? ? '{}' : draft['data'])['daily'] == true
+    puts JSON.generate(OpenClashRules::Endpoint.new.call('sync', {}))
+  end
+elsif ARGV[0] == 'call'
   data = JSON.parse($stdin.read(4096).to_s)
   puts JSON.generate(OpenClashRules::Endpoint.new.call(ARGV[1], data))
 end

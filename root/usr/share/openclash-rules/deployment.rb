@@ -3,6 +3,7 @@
 require 'json'
 require 'digest/sha2'
 require_relative 'preview'
+require_relative 'sync'
 
 module OpenClashRules
   class Deployment
@@ -32,6 +33,9 @@ module OpenClashRules
       data = { 'version' => 1, 'groups' => groups, 'rules' => entries }
       rules = OpenClashRules.parse(YAML.dump(data))
       active = rules.each_with_index.filter_map { |r, i| r.to_s if draft['rules'][i]['enabled'] }
+      Sync.bindings(draft).each do |binding|
+        active << "RULE-SET,ocr-#{binding['id']},#{binding['target']}"
+      end
       { 'groups' => groups, 'rules' => active }
     end
 
@@ -40,6 +44,12 @@ module OpenClashRules
 
       groups = policy['groups'].map { |name| { 'name' => name, 'type' => 'select', 'include-all' => true } }
       lines = [HEADER.chomp, '[YAML]']
+      providers = {}
+      policy['rules'].grep(/\ARULE-SET,/).each do |rule|
+        name = rule.split(',')[1]
+        providers[name] = Sync.definition(name.delete_prefix('ocr-'))
+      end
+      lines << "rule-providers: #{JSON.generate(providers)}" unless providers.empty?
       lines << "+proxy-groups: #{JSON.generate(groups)}" unless groups.empty?
       lines << "+rules: #{JSON.generate(policy['rules'])}" unless policy['rules'].empty?
       lines.join("\n") + "\n"
@@ -74,9 +84,22 @@ module OpenClashRules
       raise Invalid, '专用模块为空或过大' unless content && content.bytesize <= MAX_BYTES
 
       prior = self.class.previous(content)
-      raise Invalid, '在线来源需先完成同步' unless context['draft'].fetch('sources', []).empty?
       proposed = self.class.compile(context['draft'])
       raw, running = %w[raw runtime].map { |key| YAML.safe_load(context.fetch(key), aliases: true) }
+      cache = Sync.bindings(context['draft']).map do |binding|
+        id = binding['id']
+        name = "ocr-#{id}"
+        existing = running.fetch('rule-providers', {})[name]
+        if raw.fetch('rule-providers', {}).key?(name) || (existing &&
+            (!prior['rules'].any? { |r| r.start_with?("RULE-SET,#{name},") } ||
+             existing['path'] != Sync.definition(id)['path']))
+          raise Invalid, '规则提供者名称冲突'
+        end
+        bytes = Sync.owned(Sync.cache_path(Sync::DIR, id))
+        raise Invalid, '请先同步已选在线来源' unless bytes
+
+        Digest::SHA256.hexdigest(bytes)
+      end
       occupied = self.class.names(raw) | (self.class.names(running) - prior['groups'])
       raise Invalid, '分组名与已有代理或分组冲突' unless (proposed['groups'] & occupied).empty?
       if !proposed['groups'].empty? && Array(raw['proxies']).empty? && !raw['proxy-providers']&.any?
@@ -86,7 +109,7 @@ module OpenClashRules
       generated = self.class.render(proposed)
       raise Invalid, '生成结果不一致' unless self.class.previous(generated) == proposed
 
-      digest = Digest::SHA256.hexdigest(JSON.generate([context, content, generated]))
+      digest = Digest::SHA256.hexdigest(JSON.generate([context, content, generated, cache]))
       { before: prior, after: proposed, changed: content != generated, fingerprint: digest }
     rescue Psych::Exception, KeyError, TypeError, NoMethodError
       raise Invalid, '订阅或当前运行配置格式不受支持'

@@ -15,6 +15,8 @@ def allowed(path):
     if any(x.startswith(".env") or x in {"private", ".tools"} for x in p.parts):
         return False
     if p.parts[0] == "root":
+        if path == "root/etc/init.d/openclash-rules":
+            return True
         return any(
             p.is_relative_to(prefix)
             for prefix in (
@@ -40,7 +42,7 @@ def lint():
             raise SystemExit(f"Unexpected tracked path: {name}")
         if path.suffix == ".json":
             json.loads(path.read_text(encoding="utf-8"))
-        if path.suffix == ".sh" or name.startswith(".githooks/"):
+        if path.suffix == ".sh" or name.startswith((".githooks/", "root/etc/init.d/")):
             run("sh", "-n", path)
     run(BIN / "ruff", "check", ".")
     run(BIN / "ruff", "format", "--check", ".")

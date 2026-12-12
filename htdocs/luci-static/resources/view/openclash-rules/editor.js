@@ -3,6 +3,7 @@
 'require rpc';
 
 const config = 'openclash_rules';
+const syncNow = rpc.declare({object:'openclash-rules', method:'sync', reject:true});
 const catalog = rpc.declare({object:'openclash-rules', method:'catalog', reject:true});
 const getPlan = rpc.declare({object:'openclash-rules', method:'plan', reject:true});
 const applyPlan = rpc.declare({
@@ -89,7 +90,12 @@ return view.extend({
 		const search = field('搜索规则源', '搜索服务、来源或格式');
 		const sources = el('div', {class:'ocr-sources'});
 		const sourceTitle = el('summary');
-		const libraryPanel = el('details', {class:'ocr-library'}, sourceTitle, search, sources);
+		const daily = el('input', {type:'checkbox'});
+		daily.checked = draft.daily === true;
+		daily.onchange = () => { draft.daily = daily.checked; refresh(); };
+		const sync = el('button', {type:'button'}, '立即同步');
+		const libraryPanel = el('details', {class:'ocr-library'}, sourceTitle,
+			el('div',{class:'ocr-flex'},search,el('label',{},daily,' 每日 04:20'),sync),sources);
 		function showSources() {
 			sourceTitle.textContent = '规则库 · 已选 ' + draft.sources.length + ' / ' + library.items.length;
 			sources.replaceChildren();
@@ -111,7 +117,15 @@ return view.extend({
 					else draft.sources.push({id:item.id,target:chooser.value});
 					refresh();
 				};
-				sources.append(el('div',{class:'ocr-source'},details,el('code',{},item.format),chooser));
+				const row = el('div',{class:'ocr-source'},details,el('code',{},item.format),chooser);
+				const result = (library.report || {})[item.id];
+				if (result) {
+					const state = {pending:'待应用',refreshed:'已刷新',unchanged:'无变化',error:'失败'};
+					const last = result.last_success ? new Date(result.last_success*1000).toLocaleString() : '暂无';
+					const diff = result.message || (result.count+' 条 · +'+result.added+' / −'+result.removed);
+					row.append(el('small',{class:'ocr-state'},state[result.state]+' · '+diff+' · 上次成功 '+last));
+				}
+				sources.append(row);
 			}
 			if (!sources.children.length) sources.append(el('p',{},'没有匹配的规则源'));
 		}
@@ -221,6 +235,7 @@ return view.extend({
 			});
 			save.disabled = !writable || JSON.stringify(draft) === JSON.stringify(before);
 			review.disabled = !raw || !save.disabled;
+			sync.disabled = !writable || !raw || !save.disabled || !draft.sources.length;
 			status.textContent = !writable ? '只读' : save.disabled ? '本地草稿' : '尚未保存';
 			preview();
 		}
@@ -277,15 +292,29 @@ return view.extend({
 			} finally { controls.disabled = false; }
 		};
 
-		async function follow() {
-			for (let i = 0; i < 45; i++) {
+		async function follow(syncing=false) {
+			for (let i = 0; i < (syncing ? 450 : 45); i++) {
 				await new Promise(resolve => setTimeout(resolve, 2000));
 				const result = await getStatus();
-				if (result.state === 'done') return '已应用并核对运行配置';
+				if (result.state === 'done') return result.message || '已应用并核对运行配置';
 				if (result.state === 'failed') return result.message;
 			}
-			return '应用状态未确认，请核对 OpenClash';
+			return '操作状态未确认，请核对 OpenClash';
 		}
+		sync.onclick = async () => {
+			if (controls.disabled || sync.disabled) return;
+			controls.disabled = true;
+			changes.replaceChildren();
+			status.textContent = '正在同步';
+			try {
+				const result = await syncNow();
+				status.textContent = result.error || await follow(true);
+				library = await catalog();
+				showSources();
+			} catch (_) {
+				status.textContent = '同步状态未确认';
+			} finally { controls.disabled = !writable; }
+		};
 		review.onclick = async () => {
 			changes.replaceChildren();
 			controls.disabled = true;
@@ -323,6 +352,8 @@ return view.extend({
 .ocr .ocr-diff pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .ocr .ocr-changes button { margin-right:8px; }
 .ocr .ocr-library { margin-top:20px; border-block:1px solid var(--line); padding:12px 0; }
+.ocr .ocr-state { grid-column:1/-1; }
+.ocr .ocr-library>.ocr-flex { margin-top:10px; }
 .ocr summary { cursor:pointer; font-weight:600; }
 .ocr .ocr-library>input { margin:12px 0 4px; width:100%; }
 .ocr .ocr-sources { max-height:340px; overflow:auto; }
