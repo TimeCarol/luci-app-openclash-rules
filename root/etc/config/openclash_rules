@@ -1,0 +1,2 @@
+config policy 'draft'
+	option data ''

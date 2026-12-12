@@ -4,7 +4,7 @@
 
 面向 OpenWrt LuCI 的 OpenClash 规则管理插件。计划支持多来源规则、策略分组、优先级诊断与跨设备迁移。
 
-目前可在本机预览域名规则。LuCI 页面和设备写入仍在开发计划中，尚无可安装的发行版。进度见 [提案 #4](https://github.com/TimeCarol/luci-app-openclash-rules/issues/4)。
+在「服务 → OpenClash 规则管理」中编辑分组、调整匹配顺序和预览域名去向。保存只更新插件草稿，尚未接管 OpenClash 的实际分流。尚无正式发行版。进度见 [提案 #4](https://github.com/TimeCarol/luci-app-openclash-rules/issues/4)。
 
 ## 离线预览
 

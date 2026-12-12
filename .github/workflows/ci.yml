@@ -29,6 +29,12 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/tools.py
       - run: python3 scripts/check.py ${{ matrix.check }}
+      - name: Exercise the LuCI view in Chrome
+        if: matrix.check == 'test'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install playwright==1.50.0
+          "$RUNNER_TEMP/browser/bin/python" tests/browser_editor.py
 
   issue:
     name: issue

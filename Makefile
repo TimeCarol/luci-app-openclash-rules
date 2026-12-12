@@ -3,6 +3,8 @@ include $(TOPDIR)/rules.mk
 LUCI_TITLE:=OpenClash Rules Manager
 LUCI_DEPENDS:=+luci-app-openclash +ruby +ruby-yaml +curl
 LUCI_PKGARCH:=all
+# Ship the same view exercised by the browser tests, including on SDKs without jsmin.
+LUCI_MINIFY_JS:=0
 
 PKG_RELEASE:=1
 

@@ -1,0 +1,26 @@
+{
+  "luci-app-openclash-rules": {
+    "description": "OpenClash local draft",
+    "read": {
+      "uci": [
+        "openclash_rules"
+      ],
+      "ubus": {
+        "uci": [
+          "get"
+        ]
+      }
+    },
+    "write": {
+      "uci": [
+        "openclash_rules"
+      ],
+      "ubus": {
+        "uci": [
+          "set",
+          "commit"
+        ]
+      }
+    }
+  }
+}

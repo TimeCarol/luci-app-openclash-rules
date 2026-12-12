@@ -1,0 +1,15 @@
+{
+  "admin/services/openclash-rules": {
+    "title": "OpenClash 规则管理",
+    "order": 61,
+    "action": {
+      "type": "view",
+      "path": "openclash-rules/editor"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-openclash-rules"
+      ]
+    }
+  }
+}

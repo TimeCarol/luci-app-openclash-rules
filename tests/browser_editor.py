@@ -1,0 +1,98 @@
+"""Exercise the actual LuCI view with a local, credential-free RPC stub."""
+
+import json
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "htdocs/luci-static/resources/view/openclash-rules/editor.js").read_text(
+    encoding="utf-8"
+)
+BOOT = """
+window.mount = async (write = true) => {
+  const rpc = {declare: spec => async (...args) => {
+    if (args[0] !== 'openclash_rules') throw Error('out of scope');
+    if (spec.method === 'get') return {data: localStorage.getItem('draft') || ''};
+    if (!write || window.deny) throw Error('denied');
+    if (spec.method === 'set') window.staged = args[2].data;
+    else if (spec.method === 'commit') localStorage.setItem('draft', window.staged);
+    else throw Error('unsupported');
+  }};
+  const editor = Function('view','rpc','L', SOURCE)({extend: v => v},rpc,{hasViewPermission:()=>write});
+  document.body.replaceChildren(editor.render(await editor.load()));
+}
+"""
+
+
+def exercise(page):
+    page.route(
+        "http://localhost/**",
+        lambda route: route.fulfill(
+            content_type="text/html",
+            body="""<!doctype html><meta charset=utf-8>
+        <meta name=viewport content="width=device-width,initial-scale=1">
+        <style>body{font:14px sans-serif;margin:16px;max-width:1060px}
+        input,select,button{font:inherit}</style>""",
+        ),
+    )
+    page.goto("http://localhost/")
+    page.add_script_tag(content=BOOT.replace("SOURCE", json.dumps(SOURCE)))
+    page.evaluate("mount()")
+    page.get_by_label("新分组名称").fill("游戏 香港")
+    page.get_by_label("新分组名称").press("Enter")
+    for host, kind, target in [
+        ("login.game.example", "DOMAIN", "DIRECT"),
+        ("game.example", "DOMAIN-SUFFIX", "游戏 香港"),
+    ]:
+        page.get_by_label("匹配类型").select_option(kind)
+        page.get_by_label("规则域名").fill(host)
+        page.get_by_label("规则去向").select_option(target)
+        page.get_by_role("button", name="添加规则").click()
+    expect(page.get_by_role("button", name="删除分组 游戏 香港")).to_be_disabled()
+    page.get_by_label("查询域名").fill("login.game.example")
+    output = page.locator("[data-result]")
+    expect(output).to_contain_text("DIRECT")
+    page.get_by_role("button", name="上移第 2 条").click()
+    expect(output).to_contain_text("游戏 香港")
+    page.get_by_label("启用第 1 条").uncheck()
+    expect(output).to_contain_text("DIRECT")
+    page.get_by_label("启用第 1 条").check()
+    page.get_by_role("button", name="保存草稿").click()
+    expect(page.get_by_role("status")).to_contain_text("已保存")
+    page.evaluate("mount()")
+    page.get_by_label("查询域名").fill("login.game.example")
+    expect(output).to_contain_text("游戏 香港")
+    for width in (1080, 375):
+        page.set_viewport_size({"width": width, "height": 800})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.screenshot(path=ROOT / "build" / f"editor-{width}.png", full_page=True)
+    page.get_by_role("button", name="改名 游戏 香港").click()
+    page.get_by_label("新分组名称").fill("备用")
+    page.get_by_label("新分组名称").press("Enter")
+    expect(output).to_contain_text("备用")
+    page.get_by_role("button", name="编辑第 1 条").click()
+    page.get_by_label("规则域名").fill("other.example")
+    page.get_by_role("button", name="更新规则").click()
+    expect(output).to_contain_text("DIRECT")
+    page.get_by_role("button", name="删除第 1 条").click()
+    page.get_by_role("button", name="删除分组 备用").click()
+    page.evaluate("window.deny = true")
+    page.get_by_role("button", name="保存草稿").click()
+    expect(page.get_by_role("status")).to_contain_text("保存未确认")
+    page.evaluate("window.deny = false")
+    page.evaluate("localStorage.setItem('draft','')")
+    page.get_by_role("button", name="保存草稿").click()
+    expect(page.get_by_role("status")).to_contain_text("已变化")
+    assert page.evaluate("localStorage.getItem('draft')") == ""
+    page.evaluate("mount(false)")
+    expect(page.get_by_role("button", name="添加规则")).to_be_disabled()
+    expect(page.get_by_role("button", name="保存草稿")).to_be_disabled()
+    expect(page.get_by_label("查询域名")).to_be_enabled()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome")
+        exercise(browser.new_page())
+        browser.close()

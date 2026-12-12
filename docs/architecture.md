@@ -1,6 +1,8 @@
 # 目录与权限边界
 
-当前支持离线预览。未注册菜单、RPC 或启动任务。
+LuCI 页面通过系统 uci RPC 访问 `openclash_rules.draft.data`，只授予本配置的读写权限。草稿使用不超过 32 KiB 的 JSON，在规则上额外保存 enabled。页面保存前对比上次读取的原文，能发现已提交的变更，不能避免两个窗口同时写入的竞争。未安装启动任务，也不修改用户订阅。
+
+浏览器测试在安装 Chrome 和 Playwright 1.50.0 后运行 `python tests/browser_editor.py`，用模拟 RPC 验证界面。测试不替代设备端 ACL 和服务联调。
 
 ## 本地策略格式
 
@@ -14,10 +16,10 @@ match 的结果用制表符分隔命中类型、从 1 开始的序号和规则�
 
 | 目录 | 职责 |
 | --- | --- |
-| `htdocs/luci-static/resources/view/openclash-rules/` | 后续 LuCI 页面，只调用受限 RPC |
+| `htdocs/luci-static/resources/view/openclash-rules/` | LuCI 分组与草稿编辑页面 |
 | `root/usr/share/openclash-rules/` | 公开规则目录、渲染器和校验器 |
 | `root/usr/libexec/rpcd/openclash-rules` | 后续 RPC 入口，分别授权读写操作 |
-| `root/etc/config/openclash_rules` | 后续 UCI 配置，仅持有插件自身选项 |
+| `root/etc/config/openclash_rules` | UCI 草稿，仅持有插件自身选项 |
 | `scripts/`、`tests/` | 开发机工具与合成测试数据，不随包安装 |
 
 外部规则和导入文件都不可信。解析前限制大小和来源，禁止执行远程代码。输出先写临时文件并校验，确认差异后原子替换插件自己的文件。失败时保留上次有效状态。
