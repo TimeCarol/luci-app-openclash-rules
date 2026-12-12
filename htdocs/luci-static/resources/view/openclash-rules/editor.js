@@ -126,7 +126,7 @@ function match(d, host) {
 	d.rules.forEach((r,i)=>{
 		if (r.enabled && covers(r,host)) hits.push('第 '+(i+1)+' 条 · '+r.target);
 	});
-	return hits.length ? hits.join(' → ') : d.sources.length ? '待核对规则集' : '交回订阅';
+	return hits.length ? hits.join('，后续候选 · ') : d.sources.length ? '待核对规则集' : '交回订阅';
 }
 
 function diagnose(d, items) {
@@ -153,7 +153,6 @@ function diagnose(d, items) {
 		if (!targets.has(s.target)) errors.push(s.id+' 分组不存在，请重新选择去向');
 		if (!items.some(item=>item.id===s.id)) errors.push(s.id+' 来源缺失');
 	}
-	if (d.sources.length) warnings.push('规则集内容无法静态判断，请核对运行状态');
 	return {errors,warnings};
 }
 
@@ -162,6 +161,67 @@ function el(tag, attrs, ...children) {
 	for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
 	node.append(...children);
 	return node;
+}
+
+/* Lucide icons, https://lucide.dev
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+arrow-down, arrow-left, arrow-right, arrow-up, check, plus, x
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+function icon(name) {
+	const paths = {
+		up:'m5 12 7-7 7 7 M12 19V5', down:'M12 5v14 m7-7-7 7-7-7',
+		next:'M5 12h14 m-7-7 7 7-7 7', back:'m12 19-7-7 7-7 M19 12H5',
+		plus:'M5 12h14 M12 5v14', remove:'M18 6 6 18 M6 6l12 12', check:'M20 6 9 17l-5-5',
+		edit:'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5l4 4'
+	};
+	const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+	svg.setAttribute('viewBox','0 0 24 24');
+	svg.setAttribute('aria-hidden','true');
+	const path = document.createElementNS(svg.namespaceURI,'path');
+	path.setAttribute('d',paths[name]);
+	svg.append(path);
+	return svg;
 }
 
 function field(label, placeholder) {
@@ -190,18 +250,21 @@ return view.extend({
 		const list = el('div', {class:'ocr-list'});
 		const search = field('搜索规则源', '搜索服务、来源或格式');
 		const sources = el('div', {class:'ocr-sources'});
-		const sourceTitle = el('summary');
+		const sourceTitle = el('b');
+		const selected = el('input',{type:'checkbox'});
 		const daily = el('input', {type:'checkbox'});
 		daily.checked = draft.daily === true;
 		daily.onchange = () => { draft.daily = daily.checked; refresh(); };
 		const sync = el('button', {type:'button'}, '立即同步');
-		const libraryPanel = el('details', {class:'ocr-library'}, sourceTitle,
-			el('div',{class:'ocr-flex'},search,el('label',{},daily,' 每日 04:20'),sync),sources);
+		const libraryPanel = el('div', {class:'ocr-library'},
+			el('div',{class:'ocr-flex'},search,el('label',{},selected,' 只看已选'),sourceTitle),sources,
+			el('label',{class:'ocr-daily'},daily,' 每日 04:20 自动同步'));
 		function showSources() {
 			sourceTitle.textContent = '规则库 · 已选 ' + draft.sources.length + ' / ' + library.items.length;
 			sources.replaceChildren();
 			const q = search.value.toLowerCase().trim();
 			for (const item of library.items) {
+				if (selected.checked && !draft.sources.some(s=>s.id===item.id)) continue;
 				if (![item.name,item.id,item.format,item.license].join(' ').toLowerCase().includes(q)) continue;
 				const label = el('summary', {}, item.name);
 				const details = el('details', {}, label, el('small', {}, item.license),
@@ -218,7 +281,8 @@ return view.extend({
 					else draft.sources.push({id:item.id,target:chooser.value});
 					refresh();
 				};
-				const row = el('div',{class:'ocr-source'},details,el('code',{},item.format),chooser);
+				const row = el('div',{class:'ocr-source'},details,chooser);
+				details.append(el('small',{},'格式 · '+item.format));
 				const result = (library.report || {})[item.id];
 				if (result) {
 					const state = {pending:'待应用',refreshed:'已刷新',unchanged:'无变化',error:'失败'};
@@ -230,11 +294,14 @@ return view.extend({
 			}
 			if (!sources.children.length) sources.append(el('p',{},'没有匹配的规则源'));
 		}
-		search.oninput = showSources;
-		const group = field('新分组名称', '新分组名称');
+		search.oninput = selected.onchange = showSources;
+		const group = field('新分组名称', '例如 游戏');
+		const newArea = regionMenu('新分组地区','ALL');
 		const host = field('规则域名', '域名，例如 api.example.org');
 		const type = select('匹配类型', kinds);
 		const target = select('规则去向', builtins);
+		type.options[0].textContent = '仅此域名';
+		type.options[1].textContent = '含所有子域名';
 		const query = field('查询域名', '查询域名');
 		const active = el('strong', {'data-result':'', 'aria-live':'polite'});
 		const prior = el('span');
@@ -261,8 +328,8 @@ return view.extend({
 		const save = el('button', {type:'button',class:'ocr-primary'}, '保存草稿');
 		const review = el('button', {type:'button'}, '查看应用差异');
 		const changes = el('div', {class:'ocr-changes'});
-		const submit = el('button', {type:'submit',class:'ocr-primary'}, '添加规则');
-		const nameSubmit = el('button', {type:'submit'}, '添加分组');
+		const submit = el('button', {type:'submit'}, '添加规则');
+		const nameSubmit = el('button',{type:'submit'},icon('plus'),'添加分组');
 		let renaming = null;
 
 		function button(text, title, fn, disabled=false) {
@@ -278,7 +345,7 @@ return view.extend({
 			const q = domain(query.value.trim());
 			lookup.disabled = !q;
 			active.textContent = q ? match(draft, q) : query.value ? '域名格式无效' : '待查询';
-			prior.textContent = q ? '已保存 · ' + match(before, q) : '';
+			prior.textContent = q && match(before,q)!==match(draft,q) ? '已保存 · ' + match(before, q) : '';
 		}
 		query.oninput = preview;
 
@@ -287,14 +354,17 @@ return view.extend({
 			submit.textContent = '添加规则';
 			host.value = '';
 			cancel.hidden = true;
+			setNextLabel();
 		}
 		const cancel = button('取消', '取消编辑', cancelEdit);
 		cancel.hidden = true;
 		function cancelRename() {
 			renaming = null;
 			group.value = '';
-			nameSubmit.textContent = '添加分组';
+			nameSubmit.replaceChildren(icon('plus'),'添加分组');
+			newArea.value = 'ALL';
 			resetName.hidden = true;
+			setNextLabel();
 		}
 		const resetName = button('取消', '取消改名', cancelRename);
 		resetName.hidden = true;
@@ -376,21 +446,26 @@ return view.extend({
 			draft.groups.forEach((name,index) => {
 				const area = regionMenu('地区 '+name,draft.regions[index]);
 				area.onchange = ()=>{ draft.regions[index] = area.value; refresh(); };
-				const used = draft.rules.concat(draft.sources).some(r => r.target === name);
-				const remove = button('×', '删除分组 ' + name, () => {
+				const used = draft.rules.concat(draft.sources).filter(r => r.target === name).length;
+				const pending = (editing || host.value.trim()) && target.value===name;
+				const remove = button(icon('remove'), '删除分组 ' + name, () => {
 					draft.regions.splice(index,1);
 					draft.groups.splice(draft.groups.indexOf(name), 1);
 					if (renaming === name) cancelRename();
 					refresh();
-				}, used);
-				if (used) remove.title = '有规则引用，无法删除';
-				groups.append(el('div', {class:'ocr-tag'},button(name, '改名 ' + name, () => {
+				}, used || pending);
+				if (used || pending) remove.title = '先解除规则引用再删除';
+				groups.append(el('div', {class:'ocr-tag'},el('b',{},name),area,
+					el('span',{class:'ocr-meta'},used ? used+' 处引用' : '尚未使用'),
+					el('div',{class:'ocr-tools'},button(icon('edit'), '改名 ' + name, () => {
 					renaming = name;
-					nameSubmit.textContent = '确认改名';
+					nameSubmit.textContent = '确认修改';
+					newArea.value = area.value;
 					resetName.hidden = false;
 					group.value = name;
+					setNextLabel();
 					group.select();
-				}), area, remove));
+				}), remove)));
 			});
 			list.replaceChildren();
 			if (!draft.rules.length) list.append(el('p',{},'暂无本地规则'));
@@ -406,18 +481,19 @@ return view.extend({
 					list.children[i+offset].querySelector('input').focus();
 				};
 				const actions = el('div',{class:'ocr-tools'},
-					button('↑','上移第 '+n+' 条',()=>move(-1),i===0),
-					button('↓','下移第 '+n+' 条',()=>move(1),n===draft.rules.length),
-					button('编辑','编辑第 '+n+' 条',()=>{
+					button(icon('up'),'上移第 '+n+' 条',()=>move(-1),i===0),
+					button(icon('down'),'下移第 '+n+' 条',()=>move(1),n===draft.rules.length),
+					button(icon('edit'),'编辑第 '+n+' 条',()=>{
 						editing = r;
 						type.value = r.type;
 						host.value = r.domain;
 						target.value = r.target;
 						submit.textContent = '更新规则';
 						cancel.hidden = false;
+						setNextLabel();
 						host.focus();
 					}),
-					button('×','删除第 '+n+' 条',()=>{
+					button(icon('remove'),'删除第 '+n+' 条',()=>{
 						if (editing === r) cancelEdit();
 						draft.rules.splice(i,1);
 						refresh();
@@ -436,24 +512,28 @@ return view.extend({
 			save.disabled = !writable || errors.length || JSON.stringify(draft) === JSON.stringify(before);
 			review.disabled = errors.length || !raw || !save.disabled;
 			sync.disabled = errors.length || !writable || !raw || !save.disabled || !draft.sources.length;
-			status.textContent = !writable ? '只读' : save.disabled ? '本地草稿' : '尚未保存';
+			status.textContent = !writable ? '只读' : JSON.stringify(draft)!==JSON.stringify(before) ?
+				'尚未保存' : raw ? '草稿已保存' : '新建配置';
+			showStep(errors,warnings);
 			preview();
 		}
 		const names = form(() => {
 			const name = group.value.trim();
 			if (!validName(name) || (draft.groups.includes(name) && name !== renaming)) {
 				status.textContent = '分组名重复、保留或无效';
+				group.focus();
 				return;
 			}
 			const updateSelection = renaming === target.value;
 			if (renaming) {
+				draft.regions[draft.groups.indexOf(renaming)] = newArea.value;
 				draft.groups[draft.groups.indexOf(renaming)] = name;
 				draft.rules.concat(draft.sources).forEach(r => { if (r.target === renaming) r.target = name; });
-			} else { draft.groups.push(name); draft.regions.push('ALL'); }
+			} else { draft.groups.push(name); draft.regions.push(newArea.value); }
 			cancelRename();
 			refresh();
 			if (updateSelection) target.value = name;
-		}, group, nameSubmit, resetName);
+		}, el('label',{},'分组名称',group), el('label',{},'候选节点地区',newArea),nameSubmit,resetName);
 		const inputs = form(() => {
 			const value = domain(host.value.trim());
 			if (!value) {
@@ -466,7 +546,7 @@ return view.extend({
 			else draft.rules.push({ ...rule, enabled:true });
 			cancelEdit();
 			refresh();
-		}, type, host, target, submit, cancel);
+		}, el('label',{},'匹配范围',type), el('label',{},'域名',host), el('label',{},'去向',target), submit, cancel);
 
 		save.onclick = async () => {
 			if (!writable || controls.disabled) return;
@@ -511,6 +591,7 @@ return view.extend({
 				status.textContent = result.error || await follow(true);
 				library = await catalog();
 				showSources();
+				updateActions();
 			} catch (_) {
 				status.textContent = '同步状态未确认';
 			} finally { controls.disabled = !writable; }
@@ -521,6 +602,7 @@ return view.extend({
 			try {
 				const plan = await getPlan();
 				if (plan.error || !plan.changed) {
+					todo.textContent = plan.error || '当前覆写与草稿一致';
 					status.textContent = plan.error || '覆写文件无变化';
 					return;
 				}
@@ -529,20 +611,160 @@ return view.extend({
 					controls.disabled = true;
 					changes.replaceChildren();
 					status.textContent = '正在应用';
+					todo.hidden = false;
+					todo.textContent = '正在应用，请等待重启完成';
 					try {
 						const result = await applyPlan(plan.fingerprint);
 						status.textContent = result.error || await follow();
 					} catch (_) {
 						status.textContent = '状态未确认，请检查服务';
-					} finally { controls.disabled = false; }
+					} finally { controls.disabled = false; updateActions(); todo.textContent = status.textContent; }
 				});
 				changes.append(el('div', {class:'ocr-diff'}, summary('当前覆写', plan.before),
 					summary('待应用',plan.after)), el('p',{},'重启会短暂中断连接。'),
-					confirm, button('取消','取消应用',()=>changes.replaceChildren()));
+					confirm, button('取消','取消应用',()=>{ changes.replaceChildren(); updateActions(); }));
+				confirm.classList.add('ocr-primary');
+				updateActions();
+				changes.scrollIntoView({block:'nearest'});
 			} catch (_) {
 				status.textContent = '无法读取部署预览';
 			} finally { controls.disabled = !writable; }
 		};
+
+		const labels = ['设置分组','选择服务','检查分流','核对应用'];
+		const steps = labels.map((label,i)=>el('li',{},el('span',{},String(i+1)),label));
+		const heading = el('h3',{tabindex:'-1'});
+		const hint = el('p',{class:'ocr-hint'});
+		const groupHead = el('div',{class:'ocr-tag ocr-head'},el('span',{},'代理分组'),
+			el('span',{},'候选节点地区'),el('span',{},'使用情况'),el('span',{},'操作'));
+		const groupNote = el('div',{class:'ocr-meta'});
+		const audit = el('div',{class:'ocr-audit'});
+		const tasks = el('div',{class:'ocr-tasks'});
+		const todo = el('p',{class:'ocr-todo'});
+		const issueList = el('div',{class:'ocr-diagnosis'});
+		const scope = el('small',{},'服务规则集无法静态判断，运行状态以当前连接为准。');
+		const test = el('div',{class:'ocr-query'},el('div',{class:'ocr-flex'},
+			el('b',{},'域名试算'),query,lookup),el('div',{},'当前草稿 · ',active),prior,observed,scope);
+		const pages = [
+			el('fieldset',{},groupHead,groups,groupNote,names,migrationPanel),
+			el('fieldset',{},libraryPanel),
+			el('div',{},el('fieldset',{},inputs,list,diagnosis),test),
+			controls
+		];
+		for (const f of [pages[0],pages[1],pages[2].firstChild]) f.disabled = !writable;
+		controls.append(issueList,todo,tasks,changes);
+		pages[3] = el('div',{},audit,controls);
+		let step = 0;
+		let fromReview = false;
+		const previousStep = button('上一步','上一步',()=>go(step-1));
+		previousStep.prepend(icon('back'));
+		const nextStep = el('button',{type:'button',class:'ocr-primary'});
+		nextStep.onclick = ()=>go(fromReview ? 3 : step+1);
+		function setNextLabel() {
+			let label = fromReview ? '返回核对' : '下一步 · '+(labels[step+1] || '');
+			if (step===0 && writable && !fromReview && !draft.groups.length) label = '仅用直连和拒绝';
+			if (step===0 && (renaming || group.value.trim())) label = (renaming ? '修改分组' : '添加分组')+(fromReview?'并返回':'并继续');
+			if (step===2 && (editing || host.value.trim())) label = (editing ? '更新规则' : '添加规则')+(fromReview?'并返回':'并继续');
+			nextStep.replaceChildren(label,icon('next'));
+			jump.hidden = !raw || step===3 || fromReview || !!(renaming || editing || group.value.trim() || host.value.trim());
+		}
+		group.oninput = host.oninput = setNextLabel;
+		const jump = button('直接核对','直接核对',()=>go(3));
+		const title = el('div',{class:'ocr-flex ocr-title'},el('h2',{},'OpenClash 规则管理'),status,jump);
+		const progress = el('ol',{class:'ocr-steps','aria-label':'配置进度'},...steps);
+		const footer = el('div',{class:'ocr-flex ocr-footer'},previousStep,nextStep);
+		const captions = [
+			'为分组选择节点地区','为服务选择去向','检查域名例外和匹配顺序','确认本次分流配置'
+		];
+
+		function go(index, editingReview=false) {
+			if (index<0 || index>3 || (writable && controls.disabled)) return;
+			if (step===0 && (renaming || group.value.trim())) {
+				names.requestSubmit();
+				if (renaming || group.value.trim()) { group.focus(); return; }
+			}
+			if (step===2 && index===3 && (editing || host.value.trim())) {
+				inputs.requestSubmit();
+				if (editing || host.value.trim()) return;
+			}
+			fromReview = editingReview;
+			step = index;
+			refresh();
+			heading.focus({preventScroll:true});
+			progress.scrollIntoView({block:'nearest'});
+		}
+
+		function showStep(errors,warnings) {
+			pages.forEach((p,i)=>{ p.hidden = i!==step; });
+			steps.forEach((node,i)=>{
+				if (i===step) node.setAttribute('aria-current','step');
+				else node.removeAttribute('aria-current');
+				node.classList.toggle('ocr-done',i<step);
+				node.firstChild.replaceChildren(i<step ? icon('check') : String(i+1));
+			});
+			const empty = !draft.groups.length;
+			const starting = empty && writable && !fromReview && step===0;
+			scope.hidden = !draft.sources.length;
+			groupHead.hidden = empty;
+			groupNote.textContent = empty ? '尚无代理分组' : '';
+			nameSubmit.classList.toggle('ocr-primary',starting);
+			heading.textContent = step===0 && empty ? '创建第一个代理分组' : captions[step];
+			hint.textContent = [
+				empty ? '例如，「游戏」组使用香港节点。直连和拒绝无需分组。' :
+					'每组只使用所选地区的候选节点。「全部」不限地区。',
+				'未启用的服务保留原有分流。也可以只在下一步添加域名规则。',
+				'域名规则优先于服务规则。自上而下匹配，第一条命中生效。',
+				'保存草稿不会重启服务。应用覆写前还需确认差异。'
+			][step];
+			heading.setAttribute('aria-label','第 '+(step+1)+' 步，共 4 步。'+heading.textContent);
+			previousStep.hidden = !step || fromReview;
+			nextStep.hidden = step===3;
+			nextStep.classList.toggle('ocr-primary',!starting);
+			setNextLabel();
+			if (step!==3) return;
+			audit.replaceChildren();
+			const rows = [
+				draft.groups.map((g,i)=>g+' · '+regions[draft.regions[i]]),
+				draft.sources.map(s=>(library.items.find(item=>item.id===s.id)?.name || s.id)+' → '+s.target),
+				draft.rules.map((r,i)=>(i+1)+'. '+(r.enabled?'':'停用 · ')+r.domain+
+					(r.type==='DOMAIN-SUFFIX'?' 及子域名':'')+' → '+r.target)
+			];
+			const sections = ['代理分组','服务去向','域名规则'];
+			rows.forEach((entries,i)=>{
+				const edit = button(writable?'修改':'查看',(writable?'修改':'查看')+sections[i],()=>go(i,true));
+				edit.prepend(icon('edit'));
+				const body = el('div',{},...entries.map(text=>el('div',{},text)));
+				if (!entries.length) body.textContent = ['仅直连和拒绝','未选择服务','无域名例外'][i];
+				if (i===1 && draft.daily) body.append(el('small',{},'每日 04:20 自动同步'));
+				audit.append(el('div',{class:'ocr-section'},el('b',{},sections[i]),body,edit));
+			});
+			issueList.replaceChildren(...errors.concat(warnings).map(text=>el('div',{},text)));
+			if (errors.length) issueList.append(button('检查失效引用','检查失效引用',()=>go(2,true)));
+			updateActions();
+		}
+
+		function updateActions() {
+			const missing = draft.sources.filter(s=>!(library.report || {})[s.id]?.last_success);
+			const failed = missing.filter(s=>library.report?.[s.id]?.state==='error');
+			const dirty = JSON.stringify(draft)!==JSON.stringify(before);
+			const idle = !raw && !dirty;
+			const blocked = diagnose(draft,library.items).errors.length;
+			const confirming = !!changes.childElementCount;
+			const primary = dirty ? save : missing.length ? sync : review;
+			tasks.replaceChildren();
+			todo.textContent = !writable ? '当前账户仅可查看' : blocked ? '请先修复上方失效的引用' :
+				idle ? '尚无配置，请先添加服务或域名规则' : dirty ? '待保存 · 更改仅在本页' :
+				failed.length ? failed.length+' 个服务同步失败，请检查网络或修改服务去向' :
+				missing.length ? missing.length+' 个服务待首次同步' : '草稿已保存 · 待核对覆写差异';
+			todo.hidden = confirming;
+			if (blocked || idle || confirming || !writable) return;
+			primary.classList.add('ocr-primary');
+			if (primary===review && draft.sources.length) {
+				sync.classList.remove('ocr-primary');
+				tasks.append(sync);
+			}
+			tasks.append(primary);
+		}
 
 		const css = el('style',{},`
 .ocr .ocr-diff { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; }
@@ -558,18 +780,13 @@ return view.extend({
 .ocr summary { cursor:pointer; font-weight:600; }
 .ocr .ocr-library>input { margin:12px 0 4px; width:100%; }
 .ocr .ocr-sources { max-height:340px; overflow:auto; }
-.ocr .ocr-source { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(110px,28%); gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-@media(max-width:500px) { .ocr .ocr-source { grid-template-columns:1fr 1fr; } .ocr .ocr-source details {grid-column:1/-1;} }
+.ocr .ocr-source { display:grid; grid-template-columns:minmax(0,1fr) minmax(128px,35%); gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .ocr { --line:rgba(128,140,155,.32); --accent:#087968; font:inherit; line-height:1.55; }
 .ocr * { box-sizing:border-box; min-width:0; }
 .ocr fieldset { margin:0; border:0; padding:0; }
 .ocr h2 { font-size:20px; font-weight:600; margin:0 auto 0 0; color:inherit; }
 .ocr h3 { font-size:15px; font-weight:600; margin:20px 0 10px; }
-.ocr .ocr-flex,.ocr .ocr-tools,.ocr .ocr-groups,.ocr .ocr-tag { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; }
-.ocr .ocr-tags { margin:8px 0; }
-.ocr .ocr-groups { margin-top:10px; }
-.ocr .ocr-tag { gap:0; border:1px solid var(--line); border-radius:6px; max-width:100%; }
-.ocr .ocr-tag button { border:none; overflow-wrap:anywhere; }
+.ocr .ocr-flex,.ocr .ocr-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; }
 .ocr button,.ocr input[type=text],.ocr select { background:transparent; color:inherit; border:1px solid var(--line); border-radius:5px; padding:6px 10px; font:inherit; min-height:36px; max-width:100%; }
 .ocr input[type=text] { flex:1 1 180px; }
 .ocr select { flex:0 1 160px; }
@@ -598,11 +815,67 @@ return view.extend({
  .ocr .ocr-flex select { flex:1 1 100%; }
  .ocr h2 { flex-basis:100%; }
 }
+.ocr [hidden] { display:none!important; }
+.ocr button { display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.ocr svg { width:16px; height:16px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.ocr h3[tabindex] { font-size:19px; font-weight:650; margin:22px 0 4px; outline:none; }
+.ocr .ocr-title { margin-bottom:20px; }
+.ocr .ocr-title button,.ocr .ocr-section button { border:none; color:var(--accent); }
+.ocr .ocr-steps { list-style:none; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:0; padding:0; }
+.ocr .ocr-steps li { list-style:none; display:flex; align-items:center; gap:10px; margin:0; padding:10px 2px; border-bottom:3px solid var(--line); }
+.ocr .ocr-steps span { display:inline-grid; place-items:center; border:1px solid var(--line); width:26px; height:26px; border-radius:50%; font-size:13px; }
+.ocr .ocr-steps li[aria-current] { font-weight:700; color:var(--accent); border-color:var(--accent); }
+.ocr .ocr-steps li[aria-current] span { color:#fff; background:var(--accent); }
+.ocr .ocr-done span { color:var(--accent); background:rgba(8,121,104,.08); }
+.ocr .ocr-hint,.ocr .ocr-meta,.ocr [role=status],.ocr .ocr-todo { opacity:.82; font-size:14px; }
+.ocr .ocr-hint { margin:4px 0 20px; }
+.ocr .ocr-tag { display:grid; grid-template-columns:minmax(130px,1fr) minmax(130px,1fr) minmax(100px,1fr) 82px; align-items:center; gap:16px; padding:9px 12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.ocr .ocr-tag select { width:100%; max-width:220px; }
+.ocr .ocr-tag .ocr-tools { justify-content:end; }
+.ocr .ocr-head { font-size:13px; background:rgba(130,145,150,.09); }
+.ocr .ocr-head span:last-child { text-align:center; }
+.ocr form.ocr-flex { align-items:end; gap:12px; margin:18px 0; }
+.ocr form label { display:grid; gap:4px; flex:1 1 135px; font-size:13px; }
+.ocr form input,.ocr form select { width:100%; }
+.ocr form label:has(input) { flex:2 1 240px; }
+.ocr .ocr-daily { display:block; margin-top:14px; }
+.ocr .ocr-library .ocr-sources { margin-top:12px; }
+.ocr .ocr-library .ocr-sources .ocr-source select { width:100%; }
+.ocr .ocr-tag .ocr-tools button { border:none; }
+.ocr .ocr-source summary { padding:4px 0; }
+.ocr .ocr-query { display:grid; gap:8px; }
+.ocr .ocr-query>span:empty { display:none; }
+.ocr .ocr-audit { border-top:1px solid var(--line); }
+.ocr .ocr-section { display:grid; grid-template-columns:140px 1fr auto; align-items:baseline; gap:12px; border-bottom:1px solid var(--line); padding:12px 0; overflow-wrap:anywhere; }
+.ocr .ocr-section>div { display:grid; gap:4px; }
+.ocr .ocr-footer { margin-top:20px; }
+.ocr .ocr-footer button:last-child { margin-left:auto; }
+.ocr .ocr-footer button,.ocr .ocr-tasks button { min-height:42px; padding-inline:18px; }
+.ocr .ocr-tasks { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.ocr .ocr-todo { text-align:right; }
+.ocr .ocr-diagnosis:not(:empty) { padding:10px 12px; background:rgba(224,157,28,.1); border-left:3px solid #c18b2a; }
+.ocr .ocr-state { overflow-wrap:anywhere; }
+@media(max-width:620px) {
+ .ocr .ocr-steps li { flex-direction:column; gap:6px; font-size:13px; text-align:center; }
+ .ocr .ocr-head { display:none; }
+ .ocr .ocr-groups { border-top:1px solid var(--line); }
+ .ocr .ocr-tag { grid-template-columns:1fr 96px 76px; gap:4px 8px; padding:10px 0; }
+ .ocr .ocr-tag .ocr-meta { grid-area:2/1; font-size:12px; }
+ .ocr .ocr-tag select,.ocr .ocr-tag .ocr-tools { grid-row:1/3; }
+ .ocr .ocr-tag select { grid-column:2; }
+ .ocr .ocr-tag .ocr-tools { grid-column:3; }
+ .ocr .ocr-section { grid-template-columns:1fr auto; gap:4px; }
+ .ocr .ocr-section>div { grid-area:2/1/3/3; }
+ .ocr form.ocr-flex { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+ .ocr form label:has(input) { grid-column:1/-1; grid-row:1; }
+ .ocr .ocr-footer button { padding-inline:10px; }
+ .ocr .ocr-tools button { min-height:38px; min-width:34px; }
+ .ocr .ocr-row span { text-align:right; }
+ .ocr .ocr-title { margin-bottom:8px; }
+ .ocr .ocr-title [role=status] { text-align:left; }
+}
 `);
-		controls.append(el('div',{class:'ocr-flex'},el('h2',{},'OpenClash 规则管理'),status,save,review),
-			el('h3',{},'策略分组'), names,groups,libraryPanel,migrationPanel,el('h3',{},'分流规则'),inputs,list,diagnosis,changes);
 		refresh();
-		return el('div',{class:'ocr'},css,controls,el('div',{class:'ocr-flex ocr-query'},
-			el('b',{},'本地预测'),query,active,prior,lookup,observed));
+		return el('div',{class:'ocr'},css,title,progress,heading,hint,...pages,footer);
 	}
 });
