@@ -1,0 +1,48 @@
+name: Release rehearsal
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Confirm the full master commit for this rehearsal
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Confirm master revision
+        env:
+          EXPECTED: ${{ inputs.commit }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/master
+          test "$EXPECTED" = "$GITHUB_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source
+        run: |
+          python3 scripts/tools.py
+          python3 scripts/check.py scan
+          python3 scripts/check.py lint
+          python3 scripts/check.py test
+      - name: Build and verify packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y build-essential gawk gettext libncurses-dev rsync unzip zstd
+          sh scripts/build-ipk.sh ipk-24.10
+          sh scripts/build-ipk.sh apk-25.12
+          python3 scripts/rehearsal.py
+          cd dist
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
