@@ -87,9 +87,9 @@ function migration(text, draft, items) {
 			if (!g || g.type !== 'select') { notes.push('非手选分组未迁移'); continue; }
 			if (!validName(g.name) || seen.has(g.name)) throw new Error('用户分组无效或重复');
 			seen.add(g.name);
-			if (next.groups.includes(g.name)) notes.push('复用插件分组 · '+g.name);
+			if (next.groups.includes(g.name)) notes.push('沿用分组 '+g.name);
 			else { next.groups.push(g.name); next.regions.push('ALL'); }
-			if (Object.keys(g).length > 2) notes.push('旧节点和筛选条件未迁移 · '+g.name);
+			if (Object.keys(g).length > 2) notes.push(g.name+' 的旧节点和筛选条件未迁移');
 		}
 		user.rules.forEach((line,i)=>{
 			const parts = typeof line === 'string' ? line.split(',').map(s=>s.trim()) : [];
@@ -112,7 +112,7 @@ function migration(text, draft, items) {
 function regionMenu(label, value, counts) {
 	const menu = select(label,Object.keys(regions));
 	for (const o of menu.options)
-		o.textContent = regions[o.value]+(counts ? ' · '+counts[o.value] : '');
+		o.textContent = regions[o.value]+(counts ? ' '+counts[o.value]+' 个节点' : '');
 	menu.value = value;
 	return menu;
 }
@@ -124,9 +124,9 @@ function covers(r, host) {
 function match(d, host) {
 	const hits = [];
 	d.rules.forEach((r,i)=>{
-		if (r.enabled && covers(r,host)) hits.push('第 '+(i+1)+' 条 · '+r.target);
+		if (r.enabled && covers(r,host)) hits.push('第 '+(i+1)+' 条走 '+r.target);
 	});
-	return hits.length ? hits.join('，后续候选 · ') : d.sources.length ? '待核对规则集' : '交回订阅';
+	return hits.length ? hits.join('，随后匹配') : d.sources.length ? '待核对规则集' : '交回订阅';
 }
 
 function diagnose(d, items) {
@@ -184,7 +184,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 The following Lucide icons are derived from the Feather project:
 
-arrow-down, arrow-left, arrow-right, arrow-up, check, plus, x
+arrow-down, arrow-left, arrow-right, arrow-up, check, monitor, moon, plus, sun, x
 
 The MIT License (MIT) (for the icons listed above)
 
@@ -210,6 +210,9 @@ SOFTWARE.
 */
 function icon(name) {
 	const paths = {
+		auto:'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2 M8 21h8 M12 17v4',
+		light:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2 M12 20v2 m-7.07-17.07 1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41',
+		dark:'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
 		up:'m5 12 7-7 7 7 M12 19V5', down:'M12 5v14 m7-7-7 7-7-7',
 		next:'M5 12h14 m-7-7 7 7-7 7', back:'m12 19-7-7 7-7 M19 12H5',
 		plus:'M5 12h14 M12 5v14', remove:'M18 6 6 18 M6 6l12 12', check:'M20 6 9 17l-5-5',
@@ -222,6 +225,28 @@ function icon(name) {
 	path.setAttribute('d',paths[name]);
 	svg.append(path);
 	return svg;
+}
+
+function themePicker(root) {
+	const key = 'openclash-rules.theme';
+	const modes = {auto:'跟随 LuCI', light:'浅色', dark:'深色'};
+	const picker = el('div',{class:'ocr-theme',role:'group','aria-label':'配色'});
+	function apply(mode) {
+		root.dataset.theme = mode;
+		for (const b of picker.children) b.setAttribute('aria-pressed',String(b.value===mode));
+	}
+	for (const [value,label] of Object.entries(modes)) {
+		const b = el('button',{type:'button',value,title:label},icon(value),label);
+		b.onclick = ()=>{
+			apply(value);
+			try { localStorage.setItem(key,value); } catch (_) { /* Current view only. */ }
+		};
+		picker.append(b);
+	}
+	let saved;
+	try { saved = localStorage.getItem(key); } catch (_) { /* Storage is optional. */ }
+	apply(Object.keys(modes).includes(saved) ? saved : 'auto');
+	return picker;
 }
 
 function field(label, placeholder) {
@@ -260,7 +285,7 @@ return view.extend({
 			el('div',{class:'ocr-flex'},search,el('label',{},selected,' 只看已选'),sourceTitle),sources,
 			el('label',{class:'ocr-daily'},daily,' 每日 04:20 自动同步'));
 		function showSources() {
-			sourceTitle.textContent = '规则库 · 已选 ' + draft.sources.length + ' / ' + library.items.length;
+			sourceTitle.textContent = '已选服务 ' + draft.sources.length + ' / ' + library.items.length;
 			sources.replaceChildren();
 			const q = search.value.toLowerCase().trim();
 			for (const item of library.items) {
@@ -269,8 +294,8 @@ return view.extend({
 				const label = el('summary', {}, item.name);
 				const details = el('details', {}, label, el('small', {}, item.license),
 					el('div', {}, el('a', {href:item.url, target:'_blank', rel:'noreferrer'}, '原始清单')));
-				for (const entry of item.local || []) details.append(el('div',{},'补充 · '+entry));
-				for (const entry of item.exclude || []) details.append(el('div',{},'排除 · '+entry));
+				for (const entry of item.local || []) details.append(el('div',{},'补充 '+entry));
+				for (const entry of item.exclude || []) details.append(el('div',{},'排除 '+entry));
 				const chooser = select(item.name + ' 规则去向',[''].concat(builtins, draft.groups));
 				chooser.options[0].textContent = '未启用';
 				const binding = draft.sources.find(s => s.id === item.id);
@@ -282,13 +307,13 @@ return view.extend({
 					refresh();
 				};
 				const row = el('div',{class:'ocr-source'},details,chooser);
-				details.append(el('small',{},'格式 · '+item.format));
+				details.append(el('small',{},'格式 '+item.format));
 				const result = (library.report || {})[item.id];
 				if (result) {
 					const state = {pending:'待应用',refreshed:'已刷新',unchanged:'无变化',error:'失败'};
 					const last = result.last_success ? new Date(result.last_success*1000).toLocaleString() : '暂无';
-					const diff = result.message || (result.count+' 条 · +'+result.added+' / −'+result.removed);
-					row.append(el('small',{class:'ocr-state'},state[result.state]+' · '+diff+' · 上次成功 '+last));
+					const diff = result.message || (result.count+' 条，新增 '+result.added+'，移除 '+result.removed);
+					row.append(el('small',{class:'ocr-state'},state[result.state]+'，'+diff+'。上次成功 ' +last));
 				}
 				sources.append(row);
 			}
@@ -318,9 +343,9 @@ return view.extend({
 				if (request !== id) return;
 				const states = {empty:'无当前连接记录',denied:'控制接口拒绝访问',unsupported:'内核接口不兼容',
 					offline:'内核离线或响应超限',timeout:'请求超时'};
-				const loaded = Number.isInteger(result.loaded) ? '已加载 '+result.loaded+' 条 · ' : '';
+				const loaded = Number.isInteger(result.loaded) ? '已加载 '+result.loaded+' 条，' : '';
 				observed.textContent = loaded+(result.state==='observed' ?
-					'观测出口 · '+result.targets.join('、') : states[result.state] || result.error || '接口不可用');
+					'实际出口为 '+result.targets.join('、') : states[result.state] || result.error || '接口不可用');
 			} catch (_) { if (request === id) observed.textContent = '接口不可用'; }
 		});
 		const controls = el('fieldset', {class:'ocr-work'});
@@ -345,7 +370,7 @@ return view.extend({
 			const q = domain(query.value.trim());
 			lookup.disabled = !q;
 			active.textContent = q ? match(draft, q) : query.value ? '域名格式无效' : '待查询';
-			prior.textContent = q && match(before,q)!==match(draft,q) ? '已保存 · ' + match(before, q) : '';
+			prior.textContent = q && match(before,q)!==match(draft,q) ? '已保存的配置 ' + match(before, q) : '';
 		}
 		query.oninput = preview;
 
@@ -388,10 +413,10 @@ return view.extend({
 			} catch (_) { check.textContent = '来源缺失，无法导出'; }
 		});
 		function summary(title, policy) {
-			const lines = policy.groups.map((g,i)=>g+' · '+regions[policy.regions?.[i] || 'ALL']);
+			const lines = policy.groups.map((g,i)=>g+' 使用'+regions[policy.regions?.[i] || 'ALL']);
 			const rules = policy.rules.map((r,i)=>(i+1)+'. '+(typeof r === 'string' ? r :
 				(r.enabled?'':'停用 ')+[r.type,r.domain,r.target].join(',')));
-			const bindings = (policy.sources||[]).map(s=>s.id+' → '+s.target);
+			const bindings = (policy.sources||[]).map(s=>s.id+' 使用 '+s.target);
 			return el('section', {}, el('h3',{},title),
 				el('pre',{},lines.concat(rules,bindings).join('\n') || '空'));
 		}
@@ -419,7 +444,7 @@ return view.extend({
 					warning.textContent = accept.disabled ? '没有可核对的静态节点，请重新选择地区' : '';
 					after.replaceChildren(summary('导入后',next));
 				}
-				check.append(el('p',{},notes.join(' · ')));
+				check.append(el('p',{},notes.join('。')));
 				next.groups.forEach((name,i)=>{
 					const menu = regionMenu('映射地区 '+name,next.regions[i],counts);
 					menu.onchange = ()=>{ next.regions[i] = menu.value; compare(); };
@@ -632,7 +657,12 @@ return view.extend({
 		};
 
 		const labels = ['设置分组','选择服务','检查分流','核对应用'];
-		const steps = labels.map((label,i)=>el('li',{},el('span',{},String(i+1)),label));
+		const root = el('div',{class:'ocr'});
+		const steps = labels.map((label,i)=>{
+			const b = button(label,label,()=>go(i));
+			b.prepend(el('span',{'aria-hidden':'true'},String(i+1)));
+			return b;
+		});
 		const heading = el('h3',{tabindex:'-1'});
 		const hint = el('p',{class:'ocr-hint'});
 		const groupHead = el('div',{class:'ocr-tag ocr-head'},el('span',{},'代理分组'),
@@ -644,7 +674,7 @@ return view.extend({
 		const issueList = el('div',{class:'ocr-diagnosis'});
 		const scope = el('small',{},'服务规则集无法静态判断，运行状态以当前连接为准。');
 		const test = el('div',{class:'ocr-query'},el('div',{class:'ocr-flex'},
-			el('b',{},'域名试算'),query,lookup),el('div',{},'当前草稿 · ',active),prior,observed,scope);
+			el('b',{},'域名试算'),query,lookup),el('div',{},'当前草稿 ' ,active),prior,observed,scope);
 		const pages = [
 			el('fieldset',{},groupHead,groups,groupNote,names,migrationPanel),
 			el('fieldset',{},libraryPanel),
@@ -659,31 +689,30 @@ return view.extend({
 		const previousStep = button('上一步','上一步',()=>go(step-1));
 		previousStep.prepend(icon('back'));
 		const nextStep = el('button',{type:'button',class:'ocr-primary'});
-		nextStep.onclick = ()=>go(fromReview ? 3 : step+1);
+		nextStep.onclick = ()=>go(fromReview ? 3 : step+1,false,true);
 		function setNextLabel() {
-			let label = fromReview ? '返回核对' : '下一步 · '+(labels[step+1] || '');
+			let label = fromReview ? '返回核对' : '下一步';
 			if (step===0 && writable && !fromReview && !draft.groups.length) label = '仅用直连和拒绝';
 			if (step===0 && (renaming || group.value.trim())) label = (renaming ? '修改分组' : '添加分组')+(fromReview?'并返回':'并继续');
 			if (step===2 && (editing || host.value.trim())) label = (editing ? '更新规则' : '添加规则')+(fromReview?'并返回':'并继续');
 			nextStep.replaceChildren(label,icon('next'));
-			jump.hidden = !raw || step===3 || fromReview || !!(renaming || editing || group.value.trim() || host.value.trim());
+			nextStep.setAttribute('aria-label',label==='下一步' ? label+'，'+labels[step+1] : label);
 		}
 		group.oninput = host.oninput = setNextLabel;
-		const jump = button('直接核对','直接核对',()=>go(3));
-		const title = el('div',{class:'ocr-flex ocr-title'},el('h2',{},'OpenClash 规则管理'),status,jump);
-		const progress = el('ol',{class:'ocr-steps','aria-label':'配置进度'},...steps);
+		const title = el('div',{class:'ocr-flex ocr-title'},el('h2',{},'OpenClash 规则管理'),status,themePicker(root));
+		const progress = el('nav',{class:'ocr-steps','aria-label':'配置步骤'},...steps);
 		const footer = el('div',{class:'ocr-flex ocr-footer'},previousStep,nextStep);
 		const captions = [
 			'为分组选择节点地区','为服务选择去向','检查域名例外和匹配顺序','确认本次分流配置'
 		];
 
-		function go(index, editingReview=false) {
-			if (index<0 || index>3 || (writable && controls.disabled)) return;
-			if (step===0 && (renaming || group.value.trim())) {
+		function go(index, editingReview=false, submitPending=false) {
+			if (index===step || index<0 || index>3 || (writable && controls.disabled)) return;
+			if (submitPending && step===0 && (renaming || group.value.trim())) {
 				names.requestSubmit();
 				if (renaming || group.value.trim()) { group.focus(); return; }
 			}
-			if (step===2 && index===3 && (editing || host.value.trim())) {
+			if (submitPending && step===2 && (editing || host.value.trim())) {
 				inputs.requestSubmit();
 				if (editing || host.value.trim()) return;
 			}
@@ -699,8 +728,6 @@ return view.extend({
 			steps.forEach((node,i)=>{
 				if (i===step) node.setAttribute('aria-current','step');
 				else node.removeAttribute('aria-current');
-				node.classList.toggle('ocr-done',i<step);
-				node.firstChild.replaceChildren(i<step ? icon('check') : String(i+1));
 			});
 			const empty = !draft.groups.length;
 			const starting = empty && writable && !fromReview && step===0;
@@ -724,10 +751,10 @@ return view.extend({
 			if (step!==3) return;
 			audit.replaceChildren();
 			const rows = [
-				draft.groups.map((g,i)=>g+' · '+regions[draft.regions[i]]),
-				draft.sources.map(s=>(library.items.find(item=>item.id===s.id)?.name || s.id)+' → '+s.target),
-				draft.rules.map((r,i)=>(i+1)+'. '+(r.enabled?'':'停用 · ')+r.domain+
-					(r.type==='DOMAIN-SUFFIX'?' 及子域名':'')+' → '+r.target)
+				draft.groups.map((g,i)=>g+' 使用'+regions[draft.regions[i]]),
+				draft.sources.map(s=>(library.items.find(item=>item.id===s.id)?.name || s.id)+' 使用 '+s.target),
+				draft.rules.map((r,i)=>(i+1)+'. '+(r.enabled?'':'已停用 ')+r.domain+
+					(r.type==='DOMAIN-SUFFIX'?' 及子域名':'')+' 使用 '+r.target)
 			];
 			const sections = ['代理分组','服务去向','域名规则'];
 			rows.forEach((entries,i)=>{
@@ -752,10 +779,17 @@ return view.extend({
 			const confirming = !!changes.childElementCount;
 			const primary = dirty ? save : missing.length ? sync : review;
 			tasks.replaceChildren();
+			const pending = renaming || group.value.trim() ? '设置分组' : editing || host.value.trim() ? '检查分流' : '';
+			if (pending) {
+				todo.hidden = false;
+				todo.textContent = pending+'有未提交的内容。';
+				tasks.append(button('返回'+pending,'返回'+pending,()=>go(labels.indexOf(pending),true)));
+				return;
+			}
 			todo.textContent = !writable ? '当前账户仅可查看' : blocked ? '请先修复上方失效的引用' :
-				idle ? '尚无配置，请先添加服务或域名规则' : dirty ? '待保存 · 更改仅在本页' :
+				idle ? '尚无配置，请先添加服务或域名规则' : dirty ? '更改尚未保存' :
 				failed.length ? failed.length+' 个服务同步失败，请检查网络或修改服务去向' :
-				missing.length ? missing.length+' 个服务待首次同步' : '草稿已保存 · 待核对覆写差异';
+				missing.length ? missing.length+' 个服务待首次同步' : '草稿已保存，请核对覆写差异';
 			todo.hidden = confirming;
 			if (blocked || idle || confirming || !writable) return;
 			primary.classList.add('ocr-primary');
@@ -781,19 +815,46 @@ return view.extend({
 .ocr .ocr-library>input { margin:12px 0 4px; width:100%; }
 .ocr .ocr-sources { max-height:340px; overflow:auto; }
 .ocr .ocr-source { display:grid; grid-template-columns:minmax(0,1fr) minmax(128px,35%); gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-.ocr { --line:rgba(128,140,155,.32); --accent:#087968; font:inherit; line-height:1.55; }
+.ocr {
+ --ocr-base:#fff; --ocr-shade:#f5f5f5; --ocr-ink:#404040; --ocr-edge:#ccc; --ocr-blue:#1564c0;
+ --bg:var(--ocr-base); --soft:var(--ocr-shade); --fg:var(--ocr-ink); --line:var(--ocr-edge); --accent:var(--ocr-blue);
+ --on:var(--ocr-base); color-scheme:light; color:var(--fg); background:var(--bg);
+ font:inherit; line-height:1.55; padding:16px; text-shadow:none;
+}
+.ocr[data-theme=dark], :root[data-darkmode="true"] .ocr[data-theme=auto] {
+ --ocr-base:#222; --ocr-shade:#2c2c2c; --ocr-ink:#e2e2e2; --ocr-edge:#595959; --ocr-blue:#60b6d7; color-scheme:dark;
+}
+@media(prefers-color-scheme:dark) {
+ :root:not([data-darkmode]) .ocr[data-theme=auto] {
+  --ocr-base:#222; --ocr-shade:#2c2c2c; --ocr-ink:#e2e2e2; --ocr-edge:#595959; --ocr-blue:#60b6d7; color-scheme:dark;
+ }
+}
+.ocr[data-theme=auto] {
+ --bg:var(--background-color-high,var(--ocr-base)); --soft:var(--background-color-low,var(--ocr-shade));
+ --fg:var(--text-color-high,var(--ocr-ink)); --line:var(--border-color-high,var(--ocr-edge));
+ --accent:var(--primary-color-high,var(--ocr-blue)); --on:var(--on-primary-color,var(--bg));
+}
+.ocr a { color:var(--accent); }
+.ocr h3,.ocr label,.ocr fieldset,.ocr small,.ocr code,.ocr pre,.ocr summary,.ocr select option { color:inherit; text-shadow:none; }
+.ocr select option,.ocr code,.ocr pre { color:var(--fg); background-color:var(--bg); }
+.ocr :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.ocr input::placeholder,.ocr textarea::placeholder { color:var(--fg); opacity:.75; }
+.ocr .ocr-theme { display:flex; gap:2px; background:var(--soft); border:1px solid var(--line); padding:3px; border-radius:6px; }
+.ocr .ocr-theme button { min-height:32px; font-size:13px; border:0; padding:4px 10px; }
+.ocr .ocr-theme button[aria-pressed=true] { background:var(--bg); color:var(--accent); box-shadow:0 0 0 1px var(--line); font-weight:600; }
+.ocr .ocr-title .ocr-theme button:not([aria-pressed=true]) { color:var(--fg); }
 .ocr * { box-sizing:border-box; min-width:0; }
 .ocr fieldset { margin:0; border:0; padding:0; }
 .ocr h2 { font-size:20px; font-weight:600; margin:0 auto 0 0; color:inherit; }
 .ocr h3 { font-size:15px; font-weight:600; margin:20px 0 10px; }
 .ocr .ocr-flex,.ocr .ocr-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; }
-.ocr button,.ocr input[type=text],.ocr select { background:transparent; color:inherit; border:1px solid var(--line); border-radius:5px; padding:6px 10px; font:inherit; min-height:36px; max-width:100%; }
+.ocr button,.ocr input[type=text],.ocr select,.ocr textarea { text-shadow:none; box-shadow:none; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:5px; padding:6px 10px; font:inherit; min-height:36px; max-width:100%; }
 .ocr input[type=text] { flex:1 1 180px; }
 .ocr select { flex:0 1 160px; }
 .ocr button { cursor:pointer; }
-.ocr button:enabled:hover { background:rgba(8,121,104,.12); }
-.ocr .ocr-primary { background:var(--accent); color:white; border-color:var(--accent); }
-.ocr .ocr-primary:enabled:hover { background:#056051; }
+.ocr button:enabled:hover { background:var(--soft); box-shadow:inset 0 0 0 1px var(--line); }
+.ocr .ocr-primary { background:var(--accent); color:var(--on); border-color:var(--accent); }
+.ocr .ocr-primary:enabled:hover { background:var(--accent); filter:brightness(.93); }
 .ocr button:disabled { opacity:.5; cursor:default; }
 .ocr [role=status] { flex:1; text-align:right; overflow-wrap:anywhere; }
 .ocr .ocr-row { display:grid; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); grid-template-columns:55px 132px 2fr 1fr auto; overflow-wrap:anywhere; }
@@ -801,7 +862,7 @@ return view.extend({
 .ocr .ocr-tools button { padding:4px 8px; min-width:32px; }
 .ocr .ocr-off { opacity:.65; }
 .ocr .ocr-list { margin-top:14px; border-top:1px solid var(--line); }
-.ocr .ocr-query { margin-top:20px; padding:14px; background:rgba(8,121,104,.07); border-left:3px solid var(--accent); overflow-wrap:anywhere; }
+.ocr .ocr-query { margin-top:20px; padding:14px; background:var(--soft); border-left:3px solid var(--accent); overflow-wrap:anywhere; }
 .ocr .ocr-query strong { flex:1; }
 .ocr .ocr-diagnosis { overflow-wrap:anywhere; margin-block:10px; }
 .ocr .ocr-observed:not(:empty) { flex-basis:100%; }
@@ -820,19 +881,19 @@ return view.extend({
 .ocr svg { width:16px; height:16px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .ocr h3[tabindex] { font-size:19px; font-weight:650; margin:22px 0 4px; outline:none; }
 .ocr .ocr-title { margin-bottom:20px; }
-.ocr .ocr-title button,.ocr .ocr-section button { border:none; color:var(--accent); }
+.ocr .ocr-section button { border:none; color:var(--accent); }
 .ocr .ocr-steps { list-style:none; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:0; padding:0; }
-.ocr .ocr-steps li { list-style:none; display:flex; align-items:center; gap:10px; margin:0; padding:10px 2px; border-bottom:3px solid var(--line); }
+.ocr .ocr-steps button { display:flex; justify-content:start; align-items:center; gap:10px; margin:0; padding:10px 6px; border:0; border-bottom:3px solid var(--line); border-radius:0; }
+.ocr .ocr-steps button:enabled:hover { background:var(--soft); border-color:var(--accent); box-shadow:none; }
 .ocr .ocr-steps span { display:inline-grid; place-items:center; border:1px solid var(--line); width:26px; height:26px; border-radius:50%; font-size:13px; }
-.ocr .ocr-steps li[aria-current] { font-weight:700; color:var(--accent); border-color:var(--accent); }
-.ocr .ocr-steps li[aria-current] span { color:#fff; background:var(--accent); }
-.ocr .ocr-done span { color:var(--accent); background:rgba(8,121,104,.08); }
+.ocr .ocr-steps button[aria-current] { font-weight:700; color:var(--accent); border-color:var(--accent); }
+.ocr .ocr-steps button[aria-current] span { color:var(--on); background:var(--accent); }
 .ocr .ocr-hint,.ocr .ocr-meta,.ocr [role=status],.ocr .ocr-todo { opacity:.82; font-size:14px; }
 .ocr .ocr-hint { margin:4px 0 20px; }
 .ocr .ocr-tag { display:grid; grid-template-columns:minmax(130px,1fr) minmax(130px,1fr) minmax(100px,1fr) 82px; align-items:center; gap:16px; padding:9px 12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .ocr .ocr-tag select { width:100%; max-width:220px; }
 .ocr .ocr-tag .ocr-tools { justify-content:end; }
-.ocr .ocr-head { font-size:13px; background:rgba(130,145,150,.09); }
+.ocr .ocr-head { font-size:13px; background:var(--soft); }
 .ocr .ocr-head span:last-child { text-align:center; }
 .ocr form.ocr-flex { align-items:end; gap:12px; margin:18px 0; }
 .ocr form label { display:grid; gap:4px; flex:1 1 135px; font-size:13px; }
@@ -856,7 +917,10 @@ return view.extend({
 .ocr .ocr-diagnosis:not(:empty) { padding:10px 12px; background:rgba(224,157,28,.1); border-left:3px solid #c18b2a; }
 .ocr .ocr-state { overflow-wrap:anywhere; }
 @media(max-width:620px) {
- .ocr .ocr-steps li { flex-direction:column; gap:6px; font-size:13px; text-align:center; }
+ .ocr { padding:10px; }
+ .ocr .ocr-theme { margin-left:auto; }
+ .ocr .ocr-theme button { min-height:36px; padding:5px 7px; }
+ .ocr .ocr-steps button { padding-inline:0; flex-direction:column; gap:6px; font-size:13px; text-align:center; }
  .ocr .ocr-head { display:none; }
  .ocr .ocr-groups { border-top:1px solid var(--line); }
  .ocr .ocr-tag { grid-template-columns:1fr 96px 76px; gap:4px 8px; padding:10px 0; }
@@ -872,10 +936,11 @@ return view.extend({
  .ocr .ocr-tools button { min-height:38px; min-width:34px; }
  .ocr .ocr-row span { text-align:right; }
  .ocr .ocr-title { margin-bottom:8px; }
- .ocr .ocr-title [role=status] { text-align:left; }
+ .ocr .ocr-title [role=status] { flex:1 0 auto; text-align:left; }
 }
 `);
 		refresh();
-		return el('div',{class:'ocr'},css,title,progress,heading,hint,...pages,footer);
+		root.append(css,title,progress,heading,hint,...pages,footer);
+		return root;
 	}
 });

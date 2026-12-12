@@ -4,7 +4,7 @@
     "name": "ChatGPT",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "voice",
@@ -18,7 +18,7 @@
     "name": "Grok",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/xai.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可",
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可",
     "local": [
       "DOMAIN-SUFFIX,spacex.ai",
       "DOMAIN-SUFFIX,grokusercontent.com"
@@ -29,7 +29,7 @@
     "name": "Cursor",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cursor.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可",
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可",
     "local": [
       "DOMAIN,accounts.spacexsi.com",
       "DOMAIN,anysphere-binaries.s3.us-east-1.amazonaws.com",
@@ -43,14 +43,14 @@
     "name": "X",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/twitter.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "kurogames",
     "name": "Wuthering Waves",
     "format": "community",
     "url": "https://raw.githubusercontent.com/v2fly/domain-list-community/master/data/kurogames",
-    "license": "v2fly · MIT",
+    "license": "v2fly 仓库采用 MIT",
     "exclude": [
       "wutheringwaves.cn"
     ]
@@ -60,14 +60,14 @@
     "name": "EA",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/ea.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "aliyun",
     "name": "Aliyun",
     "format": "community",
     "url": "https://raw.githubusercontent.com/v2fly/domain-list-community/master/data/aliyun",
-    "license": "v2fly · MIT",
+    "license": "v2fly 仓库采用 MIT",
     "local": [
       "DOMAIN-SUFFIX,aliyuncs.com"
     ]
@@ -77,104 +77,104 @@
     "name": "Meta",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/meta.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "steam-cn",
     "name": "Steam CN",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam@cn.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "steam",
     "name": "Steam",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "telegram",
     "name": "Telegram",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "telegram-ip",
     "name": "Telegram IP",
     "format": "ip",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "paypal",
     "name": "PayPal",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/paypal.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "disney",
     "name": "Disney",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/disney.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "hbo",
     "name": "HBO",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/hbo.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "netflix",
     "name": "Netflix",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/netflix.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "github",
     "name": "GitHub",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "bilibili",
     "name": "BiliBili",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bilibili.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "pikpak",
     "name": "PikPak",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/pikpak.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "youtube",
     "name": "YouTube",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "google",
     "name": "Google",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   },
   {
     "id": "apple",
     "name": "Apple",
     "format": "domain",
     "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.list",
-    "license": "MetaCubeX · GPL-3.0，数据遵循各上游许可"
+    "license": "MetaCubeX 仓库采用 GPL-3.0，数据遵循各上游许可"
   }
 ]
