@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 私下报告安全漏洞
+    url: https://github.com/TimeCarol/luci-app-openclash-rules/security/advisories/new
+    about: 不要在公开 Issue 中提交认证信息或未公开漏洞。

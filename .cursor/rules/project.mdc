@@ -1,0 +1,6 @@
+---
+description: 全仓库开发约束
+alwaysApply: true
+---
+
+先读取并遵守仓库根目录的 @AGENTS.md 和 @CONTRIBUTING.md 。以 Issue 验收条件为范围，禁止提交真实设备数据。

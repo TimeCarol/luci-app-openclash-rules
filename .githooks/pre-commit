@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+case "$(uname -s)" in
+	MINGW*|MSYS*|CYGWIN*) scanner=.tools/windows/gitleaks.exe ;;
+	*) scanner=.tools/linux/gitleaks ;;
+esac
+if [ ! -x "$scanner" ]; then
+	echo "Run python scripts/tools.py in this environment before committing." >&2
+	exit 1
+fi
+exec "$scanner" git --pre-commit --staged --redact=100 --no-banner --config .gitleaks.toml

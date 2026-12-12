@@ -1,0 +1,15 @@
+title = "OpenClash credentials and private subscription links"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "openclash-credential"
+description = "OpenClash controller or node credential"
+regex = '''(?i)(?:^|[\s,{])["']?(?:secret|password|passwd|private-key|uuid|api[-_]?key|token)["']?\s*[:=]\s*["']?([a-z0-9+/_.=@!#%&~-]{6,})'''
+secretGroup = 1
+
+[[rules]]
+id = "openclash-subscription"
+description = "Private subscription link"
+regex = '''(?i)(?:https?://[^\s"'<>]+(?:[?&](?:token|key|access_token|auth|apikey)=|/sub(?:scribe)?/)[^\s"'<>]{6,}|(?:ss|ssr|vmess|vless|trojan|hysteria2|hy2|tuic|anytls)://[^\s"'<>]{8,})'''

@@ -1,0 +1,17 @@
+name: 功能建议
+description: 说明用户希望完成的操作
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景和当前困难
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: 怎样验证功能满足要求
+    validations:
+      required: true
